@@ -265,7 +265,7 @@ def antrenman_basla():
         threading.Thread(target=_ant_dongu, name="saglik-antrenman", daemon=True).start()
 
 
-@action("saglik.ay")
+@action("saglik.ay", sistem=False)
 def ay_degistir(fark=0):
     """Takvimde ay değiştir: fark=-1 önceki, 1 sonraki, 0 bu ay. Veriyi arka plan iş parçacığı çeker."""
     fark = int(fark)

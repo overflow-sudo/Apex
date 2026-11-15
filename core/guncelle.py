@@ -108,6 +108,8 @@ def _watch(src):
         if not changed:
             continue
         log("güncelleme: %d dosya (%s)" % (len(changed), ", ".join(changed[:4]) + (" …" if len(changed) > 4 else "")))
+        if all(c.lower().endswith(".md") for c in changed):
+            continue                         # sadece notlar/belgeler: kumandayı (ve telefonu) yeniden başlatmaya gerek yok
         if not any(c.endswith(".py") for c in changed) or not getattr(config, "AUTO_RELOAD", True):
             from core import reloader
             reloader.restart(changed)

@@ -70,7 +70,7 @@ def wp_section():
     ]}
 
 
-@action("wallpaper.toggle")
+@action("wallpaper.toggle", sistem=False)
 def toggle():
     global _enabled
     _enabled = not _enabled

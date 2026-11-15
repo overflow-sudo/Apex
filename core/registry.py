@@ -68,9 +68,15 @@ def post(path):
     return deco
 
 
-def action(name):
+SISTEM_DISI = set()   # sistemi (ekran/ses aygıtları) değiştirmeyen eylemler: kilit ve önbellek temizliği yok
+
+
+def action(name, sistem=True):
+    """sistem=False: eylem ekranlara/ses aygıtlarına dokunmuyor (müzik komutu, tema, harita...). O zaman
+    state.lock beklenmez (12 sn'lik mod geçişi müzik düğmelerini kilitlemez) ve NirSoft önbelleği eskitilmez."""
     def deco(fn):
         ACTIONS[name] = fn
+        (SISTEM_DISI.add if not sistem else SISTEM_DISI.discard)(name)
         return fn
     return deco
 
@@ -265,6 +271,8 @@ def call(name, params):
     fn = ACTIONS.get(name)
     if not fn:
         raise KeyError("bilinmeyen eylem: %s" % name)
+    if name in SISTEM_DISI:
+        return fn(**(params or {}))
     try:
         with state.lock:
             return fn(**(params or {}))

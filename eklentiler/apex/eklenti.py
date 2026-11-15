@@ -17,7 +17,8 @@ Ayrıntılar: eklentiler/apex/NOTLAR.md
 import json, os, shutil, subprocess, threading, time
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
+import socket
 
 from core.plugin import settings
 from core.registry import action, extra, focus, on_start, tab
@@ -184,9 +185,21 @@ def _node():
     return None
 
 
+def _port_acik():
+    """APEX'in portunda biri dinliyor mu? Sunucu yavaş da olsa (oyun sırasında /api/health 2 sn'yi geçiyor) açıktır.
+    Eskiden sadece health'e bakılıyordu: yavaş sunucu "kapalı" sanılıp birkaç dakikada bir yeni node süreci
+    başlatılıyordu (2026-11-09 log: oyun boyunca "apex: sunucu başlatıldı"), bu da yükü artırıyordu."""
+    u = urlsplit(AYAR["url"])
+    try:
+        socket.create_connection((u.hostname or "127.0.0.1", u.port or 80), timeout=1.5).close()
+        return True
+    except OSError:
+        return False
+
+
 def _baslat():
     """APEX sunucusunu konsol penceresi açmadan başlatır (zaten açıksa dokunmaz)."""
-    if _istek("/api/health", timeout=2)[0] == 200:
+    if _istek("/api/health", timeout=2)[0] == 200 or _port_acik():
         return "zaten açık"
     if time.time() - _ac_ts[0] < 20:
         return "başlatılıyor"
@@ -210,7 +223,7 @@ def _bekci():
     hata = 0                                  # son ayağa kalkıştan beri başarısız başlatma sayısı
     while True:
         try:
-            if _istek("/api/health", timeout=2)[0] == 200:
+            if _istek("/api/health", timeout=2)[0] == 200 or _port_acik():
                 hata = 0
             elif _baslat() == "başlatıldı":
                 hata += 1
@@ -269,13 +282,13 @@ def view():
     return [{"type": "apex_portfoy", "fill": True, "data": _anlik()}]
 
 
-@action("apex.ac")
+@action("apex.ac", sistem=False)
 def ac():
     sonuc = _baslat()
     return sonuc
 
 
-@action("apex.yenile")
+@action("apex.yenile", sistem=False)
 def yenile():
     _gecmis.clear()
     yeni = _yokla()

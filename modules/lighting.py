@@ -102,7 +102,7 @@ def light_section():
     ]}
 
 
-@action("lighting.toggle")
+@action("lighting.toggle", sistem=False)
 def toggle():
     global _enabled
     _enabled = not _enabled

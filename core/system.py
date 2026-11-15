@@ -52,35 +52,47 @@ def match(key, *texts):
 
 
 # ---- önbellek: "bayat ama hızlı" ----
-# Süresi dolan değer hemen döndürülür, yenisi arka planda hesaplanır. Böylece /api/ui hiçbir zaman
-# MultiMonitorTool/SoundVolumeView'ın bitmesini beklemez (oyun sırasında bunlar saniyeler sürebiliyor
-# ve telefon zaman aşımına düşüp "kapalı" ekranını gösteriyordu). Değer max_stale'den eskiyse ya da
-# invalidate() çağrıldıysa (bir eylem sistemi değiştirdi) beklenip taze değer alınır.
-# Aynı anda tek okuma: araç takılırsa (2026-11-04: SoundVolumeView her seferinde 30 sn zaman aşımı) her istek
-# kendi kopyasını açmasın, /api/ui dakikalarca beklemesin. Okuma sürerken eski değer varsa o döner; yoksa
-# istekler süren okumayı bekler. Başarısız okuma iyi değerin üstüne yazılmaz.
-_cache = {}
-_refreshing = set()
-_inflight = {}       # key -> Event: beklenen (eşzamanlı) okuma sürüyor
+# NirSoft araçları normalde yüzlerce ms, oyun sırasında saniyeler sürüyor, bazen takılıp 30 sn zaman aşımına düşüyor.
+# Kurallar (tests/test_cache.py):
+# - ttl içindeki değer hemen döner. ttl dolmuş ama max_stale'den genç değer de hemen döner, yenisi arka planda okunur.
+# - Bir anahtar için aynı anda TEK okuma (kendi iş parçacığında). Bekleyen herkes aynı okumayı bekler.
+# - Taze değer gerekince (ilk okuma, max_stale aşıldı, invalidate() sonrası) en fazla WAIT sn beklenir: okuma
+#   başladıktan WAIT sn sonra herkes son iyi değeri alır (yoksa hata). Bekleme okuma başına, istek başına değil.
+# - invalidate() değerleri SİLMEZ, sadece eskimiş sayar: araç takılırsa son iyi değer gösterilmeye devam eder.
+# - Başarısız okumadan sonra RETRY sn tekrar denenmez (her istek aracı yeniden açmasın).
+# 2026-11-15 hatası: invalidate() önbelleği boşaltıyordu ve her okuma sınırsız bekleniyordu. Araç takılınca tek
+# /api/ui'de durum etiketleri + 3 modun _matches()'ı ~11 kez 30 sn bekledi (log: 356 sn), istekler birikti,
+# sonunda "can't start new thread".
+WAIT = 3.0           # telefonun GET zaman aşımı 5 sn (web/app.js api()); SVV + MMT ardışık beklenebilir
+RETRY = 10.0
+_cache = {}          # key -> (zaman, değer, gen)
+_jobs = {}           # key -> (Event, başlangıç): süren okuma
+_fail = {}           # key -> son başarısız okumanın zamanı
 _cache_lock = threading.Lock()
+_gen = [0]           # invalidate() her çağrıda artırır: değer hangi "kuşaktan"
 
 
-_gen = [0]           # invalidate() her çağrıda artırır: ondan önce başlamış okuma eski durumu yazmasın
+def _start(key, fn, args):
+    """Okumayı arka planda başlatır (_cache_lock altında çağrılır) → (Event, başlangıç)."""
+    ev, t0, gen = threading.Event(), time.time(), _gen[0]
 
-
-def _refresh(key, fn, args):
-    with _cache_lock:
-        gen = _gen[0]
-    try:
-        val = fn(*args)
-        with _cache_lock:
-            if gen == _gen[0]:      # bu arada bir eylem sistemi değiştirdiyse bu okuma eski: yazma
-                _cache[key] = (time.time(), val)
-    except Exception as e:
-        print("önbellek yenileme hatası:", key[1], e)
-    finally:
-        with _cache_lock:
-            _refreshing.discard(key)
+    def job():
+        try:
+            val = fn(*args)
+            with _cache_lock:
+                _cache[key] = (time.time(), val, gen)
+                _fail.pop(key, None)
+        except Exception as e:
+            with _cache_lock:
+                _fail[key] = time.time()
+            print("önbellek okuma hatası:", key[1], e)
+        finally:
+            with _cache_lock:
+                _jobs.pop(key, None)
+            ev.set()
+    _jobs[key] = (ev, t0)
+    threading.Thread(target=job, name="oku:" + key[1], daemon=True).start()
+    return ev, t0
 
 
 def cached(ttl=2.0, max_stale=30.0):
@@ -88,56 +100,41 @@ def cached(ttl=2.0, max_stale=30.0):
         @functools.wraps(fn)
         def wrapper(*args):
             key = (fn.__module__, fn.__name__, args)
-            with _cache_lock:
-                hit = _cache.get(key)
-                busy = key in _refreshing or key in _inflight
-                if hit:
-                    age = time.time() - hit[0]
-                    if age < ttl:
-                        return hit[1]
-                    if age < max_stale or busy:        # okuma zaten sürüyorsa bekleme, eski değeri ver
-                        if not busy:
-                            _refreshing.add(key)
-                            threading.Thread(target=_refresh, args=(key, fn, args), daemon=True).start()
-                        return hit[1]
-                ev = _inflight.get(key)
-                mine = ev is None
-                if mine:
-                    ev = _inflight[key] = threading.Event()
-                gen = _gen[0]
-            if not mine:                               # başka bir istek okuyor: onun sonucunu bekle
-                ev.wait()
+            while True:
                 with _cache_lock:
+                    now = time.time()
                     hit = _cache.get(key)
-                    eskidi = gen != _gen[0]
-                if hit:
-                    return hit[1]
-                if eskidi:                             # okurken bir eylem sistemi değiştirdi: yeniden oku
-                    return wrapper(*args)
-                raise RuntimeError("%s okunamadı" % fn.__name__)
-            try:
-                val = fn(*args)
-                with _cache_lock:                      # bekleyenler uyanmadan önce değer yerinde olsun
-                    if gen == _gen[0]:                 # okurken bir eylem sistemi değiştirdiyse bu değer eski
-                        _cache[key] = (time.time(), val)
-                return val
-            except Exception:
-                if hit:                                # araç takıldı/hata verdi: son iyi değer
-                    return hit[1]
-                raise
-            finally:
-                with _cache_lock:
-                    _inflight.pop(key, None)
-                ev.set()
+                    taze = hit is not None and hit[2] == _gen[0]
+                    if taze and now - hit[0] < ttl:
+                        return hit[1]
+                    job = _jobs.get(key)
+                    if job is None:
+                        if now - _fail.get(key, 0) < RETRY:      # araç az önce takıldı/hata verdi
+                            if hit:
+                                return hit[1]
+                            raise RuntimeError("%s okunamadı" % fn.__name__)
+                        job = _start(key, fn, args)
+                    if taze and now - hit[0] < max_stale:        # bayat ama kabul edilir: arka planda yenileniyor
+                        return hit[1]
+                ev, t0 = job
+                if not ev.wait(max(0.0, t0 + WAIT - time.time())):
+                    with _cache_lock:                            # araç yavaş: beklemeyi bırak, son iyi değer
+                        hit = _cache.get(key)
+                    if hit:
+                        return hit[1]
+                    raise RuntimeError("%s cevap vermedi" % fn.__name__)
+                # okuma bitti: döngü başa döner (başarılıysa taze değer, başarısızsa RETRY kuralı;
+                # okuma sürerken invalidate() geldiyse WAIT içinde bir kez daha okunur)
         return wrapper
     return deco
 
 
 def invalidate():
-    """Bir eylem sistemi değiştirdiğinde çağrılır (registry.call bunu otomatik yapar)."""
+    """Bir eylem sistemi değiştirdiğinde çağrılır (registry.call bunu otomatik yapar). Değerler silinmez,
+    eskimiş sayılır: sonraki çağrı taze değeri en fazla WAIT sn bekler."""
     with _cache_lock:
-        _cache.clear()
         _gen[0] += 1
+        _fail.clear()
 
 
 def log(*a):

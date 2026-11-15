@@ -104,16 +104,21 @@ def _bekci():
     """
     time.sleep(AYAR["otomatik_bekle"])
     hata = 0
+    son_sonuc = None
     while True:
         try:
             _yokla()
             if _durum["connected"]:
                 hata = 0
+                son_sonuc = None
             elif time.time() - _son_acma[0] > 60:
-                log("applemusic: EAMusic kapalı, açılıyor")
-                ac()
-                _son_acma[0] = time.time()
-                hata += 1
+                sonuc = ac()
+                if sonuc != "EAMusic zaten açık" and sonuc != son_sonuc:
+                    log("applemusic: köprü bağlı değil →", sonuc)
+                son_sonuc = sonuc
+                if sonuc in ("Pencere açılıyor", "EAMusic açılıyor"):
+                    _son_acma[0] = time.time()
+                    hata += 1
         except Exception as e:
             log("applemusic: otomatik açma başarısız:", e)
             hata += 1
@@ -299,7 +304,7 @@ def _ac_ve_kucult(args, cwd=None):
         threading.Thread(target=_kucult_bekle, args=(onceki,), daemon=True).start()
 
 
-@action("applemusic.ac")
+@action("applemusic.ac", sistem=False)
 def ac():
     """EAMusic'i PC'de açar. Sunucu zaten çalışıyorsa sadece pencereyi açar."""
     if not IS_WIN:
@@ -309,6 +314,10 @@ def ac():
         return "EAMusic zaten açık"
 
     if _durum["server"]:
+        # Pencere var ama köprüye bağlı değil (sayfa yükleniyor, uykudan dönüş, ağ kesintisi): ikinci pencere açma.
+        # Eskiden bekçi her seferinde yeni pencere açıyordu (2026-11-04: bir oturumda 19 kez), aynı şarkı iki kez çalabiliyordu.
+        if _eamusic_pencereleri():
+            return "Pencere açık, bağlanması bekleniyor"
         # Sunucu var ama pencere yok (ör. start:web) → aynı profille uygulama penceresi aç
         tarayici = _tarayici()
         if not tarayici:
@@ -332,7 +341,7 @@ def ac():
 
 # ---- Oynatma komutları ----
 
-@action("applemusic.komut")
+@action("applemusic.komut", sistem=False)
 def komut(cmd="", **args):
     # Komut listesi burada TUTULMAZ: geçerli komutlar EAMusic'in remote.js → COMMANDS kümesinde.
     # Bilinmeyen komutu EAMusic "Bilinmeyen komut" hatasıyla reddeder. Yeni özellik için NOTLAR.md.

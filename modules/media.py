@@ -139,16 +139,16 @@ def _press(vk):
     time.sleep(0.6)                        # oturum güncellensin
 
 
-@action("media.toggle")
+@action("media.toggle", sistem=False)
 def toggle():
     _press(VK["toggle"])
 
 
-@action("media.next")
+@action("media.next", sistem=False)
 def next_():
     _press(VK["next"])
 
 
-@action("media.prev")
+@action("media.prev", sistem=False)
 def prev():
     _press(VK["prev"])

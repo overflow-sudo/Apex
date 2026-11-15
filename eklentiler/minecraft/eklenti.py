@@ -447,7 +447,7 @@ def waypoints():
     return _load_wps().get(_world_key(_last), []) if _last else []
 
 
-@action("mc.wp.add")
+@action("mc.wp.add", sistem=False)
 def wp_add(x=0, z=0, dim=0, name=""):
     """Yer kaydet; güncel listeyi döner."""
     with _lock:
@@ -460,7 +460,7 @@ def wp_add(x=0, z=0, dim=0, name=""):
         return lst
 
 
-@action("mc.wp.del")
+@action("mc.wp.del", sistem=False)
 def wp_del(id=0):
     with _lock:
         w = _load_wps()
@@ -486,7 +486,7 @@ def current_target():
     return _load_targets().get(_world_key(_last)) if _last else None
 
 
-@action("mc.target")
+@action("mc.target", sistem=False)
 def set_target(x=None, z=None, dim=0, name=""):
     """Hedef koy (x, z, boyut) ya da x=None ile kaldır."""
     t = _load_targets()

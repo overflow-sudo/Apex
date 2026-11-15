@@ -189,7 +189,7 @@ def _day(ts):
     return {0: "Bugün", 1: "Yarın", -1: "Dün"}.get(d, DAYS[dt.weekday()] + " " + dt.strftime("%d.%m"))
 
 
-@action("football.list")
+@action("football.list", sistem=False)
 def full_list():
     with _lock:
         ms = list(_matches.values())

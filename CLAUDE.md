@@ -87,7 +87,8 @@ oyun paneli…) olan ya da ayrı bir oturumda geliştirilecek özellik → `ekle
    `poll=2` verilirse o sekme açıkken arayüz 2 saniyede bir yenilenir. Yavaş ölçümleri `view()` içinde
    yapma: `@on_start` ile bir iş parçacığında ölç, `view()` sadece son değeri okusun (system.py'deki gibi).
 3. Her düğme için `@action("ad.eylem")` ekle. Parametreler `**params` olarak gelir.
-   `registry.call` eylemi zaten `state.lock` altında çalıştırır ve sonra önbelleği temizler.
+   `registry.call` eylemi zaten `state.lock` altında çalıştırır ve sonra önbelleği eskitir. Eylem ekran/ses aygıtlarına
+   dokunmuyorsa `@action("ad.eylem", sistem=False)` ver (kilit ve önbellek temizliği yok).
 4. İstersen üst çubuk için `@status(order)` ekle (kısa metin ya da None döndürür), arka plan işleri
    için `@on_start` ekle.
 5. Yeni ikon gerekiyorsa `web/app.js` → `ICONS` içine 24×24 çizgi SVG içeriği ekle.
@@ -148,14 +149,19 @@ Kart öğesine `"img": url` (ve `"img_white": true`) verilirse ikon yerine resim
 - **DISPLAY numaraları:** Kablo ya da port değişirse DISPLAY1/2 numaraları değişebilir.
   Bu yüzden ekranlar numarayla değil adla eşleştiriliyor.
 - **Önbellek ("bayat ama hızlı"):** NirSoft araçları normalde yüzlerce ms, oyun sırasında saniyeler
-  sürebiliyor. `@cached(ttl=2, max_stale=30)`: süresi dolan değer hemen döner, yenisi arka planda
-  hesaplanır. `/api/ui` bu yüzden ~20–50 ms'de cevap verir. `invalidate()` (her eylemden sonra) önbelleği
-  boşaltır, sonraki çağrı taze değeri bekler. Açılışta `modes.warm_cache()` önbelleği doldurur.
-  **Bunu geri alma:** eskiden Modlar sekmesi iki aracı arka arkaya bekliyordu, oyun sırasında 5 sn'yi
-  geçip telefonu "kapalı" ekranına düşürüyordu (2026-10-25 hatası).
-  Aynı anda tek okuma (`_inflight`): okuma sürerken eski değer döner, yoksa istekler süren okumayı bekler; araç takılırsa
-  `read_csv` hata verir ve iyi değer silinmez. Eskiden takılan SoundVolumeView'ı her istek ayrıca açıyordu, `/api/ui`
-  230 sn'ye çıktı (2026-11-04 hatası).
+  sürebiliyor, bazen takılıp 30 sn zaman aşımına düşüyor. `@cached(ttl=2, max_stale=30)` kuralları (`core/system.py`,
+  testleri `tests/test_cache.py`): süresi dolan değer hemen döner, yenisi arka planda okunur; anahtar başına aynı anda tek
+  okuma; taze değer gerekince en fazla `WAIT` (3 sn, okuma başına) beklenir, sonra son iyi değer döner; başarısız okumadan
+  sonra `RETRY` (10 sn) tekrar denenmez. `invalidate()` (sistem eyleminden sonra) değerleri **silmez**, eskimiş sayar.
+  `/api/ui` bu yüzden ms'ler içinde cevap verir. Açılışta `modes.warm_cache()` önbelleği doldurur.
+  **Bunu geri alma:** 2026-10-25 (Modlar 5 sn'yi geçip telefonu "kapalı"ya düşürüyordu), 2026-11-04 (her istek takılı
+  SVV'yi ayrıca açıyordu, 230 sn) ve 2026-11-15 (invalidate önbelleği boşaltıyordu, takılı araçta durum etiketleri + 3 modun
+  `_matches()`'ı ~11 kez 30 sn bekledi: tek `/api/ui` 356 sn, sonunda "can't start new thread") hataları.
+- **Sistem dışı eylemler:** `@action("ad", sistem=False)` = eylem ekranlara/ses aygıtlarına dokunmuyor (müzik, tema, harita,
+  portföy...). `state.lock` beklemez (12 sn'lik mod geçişi müzik düğmelerini kilitlemez) ve NirSoft önbelleğini eskitmez.
+  Yeni eylem ekran/ses değiştirmiyorsa `sistem=False` ver.
+- **Testler:** `python -m unittest discover -s tests -v` (sadece stdlib; araçlar sahte `read_csv` ile). Önbellek ya da
+  `registry` değişince çalıştır.
 - `/api/ui` 1,5 sn'yi geçerse log'a "yavaş /api/ui" yazılır. Log satırları `core.system.log()` ile zaman damgalı.
 - Telefonun vazgeçtiği istekler BrokenPipe/ConnectionAborted verir. Bunlar susturuluyor (`Server.handle_error`).
 - **Arka plan programları:** Uygulama açacak bir eylemde `subprocess.Popen` kullan. `run()` beklediği

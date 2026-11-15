@@ -227,13 +227,13 @@ def fx_section():
         {"title": "Oyun efekti", "icon": "layers", "on": _fx, "action": "theme.fx"}]}
 
 
-@action("theme.fx")
+@action("theme.fx", sistem=False)
 def toggle_fx():
     global _fx
     _fx = not _fx
 
 
-@action("theme.set")
+@action("theme.set", sistem=False)
 def set_theme(id=None):
     global _override
     with _lock:
