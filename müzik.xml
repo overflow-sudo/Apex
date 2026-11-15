@@ -29,12 +29,12 @@
 	<LabelVirtualStrip3></LabelVirtualStrip3>
 	<VMOptions MonitorOnSEL='0' SliderRelative='0' />
 	<K7BUSRoute busa='1' busa2='1' busa3='1'  busa4='1'  busa5='1' busb='1' busb2='1' busb3='1' dblevel='0.00' />
-	<Strip index='1' layout='0' mute='0' vaio='0' solo='0' mono='0' muc='0' EQon='0' prg_c='0' prg_g='0' prg_d='0' busa='0' busa2='0' busa3='0' busa4='0' busa5='0' busb='1' busb2='0' busb3='0' greenmode='0' karaoke='0' stripmode='0' dblevel='12.00' dblimit='12.00' layer1='12.00' layer2='12.00' layer3='12.00' layer4='12.00' layer5='12.00' layer6='12.00' layer7='12.00' layer8='12.00' />
+	<Strip index='1' layout='0' mute='0' vaio='0' solo='0' mono='0' muc='0' EQon='0' prg_c='0' prg_g='0' prg_d='0' busa='1' busa2='0' busa3='0' busa4='0' busa5='0' busb='1' busb2='0' busb3='0' greenmode='0' karaoke='0' stripmode='0' dblevel='12.00' dblimit='12.00' layer1='12.00' layer2='12.00' layer3='12.00' layer4='12.00' layer5='12.00' layer6='12.00' layer7='12.00' layer8='12.00' />
 	<StripComp index='1' gainin='0.00' attack='10.0' release='50.0' knee='0.50' comprate='1.000' threshold='-40.00' automakeup='1' gainout='0.00' />
-	<StripGate index='1' thresin='-42.50' damping='-60.00' bpsidechain='100' attack='10.0' hold='175.0' release='1000.0' />
+	<StripGate index='1' thresin='-41.00' damping='-60.00' bpsidechain='100' attack='10.0' hold='170.0' release='950.0' />
 	<StripPitch index='1' pitchon='0' drywet='100.00' pitchvalue='0.00' formantlo='0.00' formantmed='0.00' formanthigh='0.00' />
-	<Strip index='1' sendR='1.10' postR='0' sendD='0.00' postD='0' sendFx1='0.00' postFx1='0' sendFx2='0.00' postFx2='0' />
-	<Strip index='1' paneltype='1' Panel3Dx='0.000' Panel3Dy='0.000' ColorPanelx='-0.500' ColorPanely='0.500' ModPanelx='0.000' ModPanely='0.000' audibility_c='0.00' audibility_g='2.50' denoiser_g='5.00' dn_bypass='0' dn_learn='1' />
+	<Strip index='1' sendR='2.70' postR='0' sendD='0.00' postD='0' sendFx1='0.00' postFx1='0' sendFx2='0.00' postFx2='0' />
+	<Strip index='1' paneltype='1' Panel3Dx='0.000' Panel3Dy='0.000' ColorPanelx='-0.500' ColorPanely='0.500' ModPanelx='0.000' ModPanely='0.000' audibility_c='0.00' audibility_g='3.00' denoiser_g='0.00' dn_bypass='0' dn_learn='1' />
 	<Strip index='2' layout='0' mute='0' vaio='0' solo='0' mono='0' muc='0' EQon='0' prg_c='0' prg_g='0' prg_d='0' busa='0' busa2='0' busa3='0' busa4='0' busa5='0' busb='0' busb2='0' busb3='0' greenmode='0' karaoke='0' stripmode='0' dblevel='-27.50' dblimit='12.00' layer1='-27.50' layer2='-27.50' layer3='-27.50' layer4='-27.50' layer5='-27.50' layer6='-27.50' layer7='-27.50' layer8='-27.50' />
 	<StripComp index='2' gainin='0.00' attack='10.0' release='50.0' knee='0.50' comprate='1.000' threshold='-40.00' automakeup='1' gainout='0.00' />
 	<StripGate index='2' thresin='-60.00' damping='-60.00' bpsidechain='100' attack='10.0' hold='200.0' release='1250.0' />

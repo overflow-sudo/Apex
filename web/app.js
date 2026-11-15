@@ -39,6 +39,8 @@
     keyboard: '<rect x="2" y="6" width="20" height="12" rx="1"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 13.5h.01M18 10h.01M18 13.5h.01" stroke-width="2.4"/><path d="M8.5 14.5h7"/>',
     palette: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.5-1.2-.3-.4-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5C21 6.6 17 3 12 3z"/><path d="M7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01M17 11h.01" stroke-width="2.6"/>',
     chip: '<rect x="6" y="6" width="12" height="12"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+    sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+    pulse: '<path d="M3 12h4l2.5-6 4 12L16 12h5"/>',
     temp: '<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v8"/>',
     refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>'
   };
@@ -229,17 +231,58 @@
     load(true).then(schedule);
   }
 
-  function renderRail(tabs) {
-    var rail = $("rail");
-    rail.innerHTML = "";
-    rail.className = "rail" + (tabs.length > 5 ? " dense" : "");   // 6+ sekme dikeyde sığsın
+  // Sekme grupları (config.TAB_GROUPS): rayda grup başına tek ikon, açık grubun sekmeleri üst çubukta yazı olarak (#subtabs).
+  // Grupta görünen tek sekme kalırsa (örn. Sağlık kapalı) grup yerine o sekmenin kendisi gösterilir.
+  function railItems(tabs) {
+    var byTab = {}, items = [], seen = {};
+    ((ui && ui.groups) || []).forEach(function (g) {
+      (g.tabs || []).forEach(function (id) { byTab[id] = g; });
+    });
     tabs.forEach(function (t) {
-      var b = el("button", t.id === currentTab ? "on" : "");
-      b.title = t.title;                 // ray sadece ikon gösterir, ad ipucunda
-      b.appendChild(iconEl(t.icon));
-      b.appendChild(el("span", "", t.title));
-      b.onclick = function () { goTab(t.id); };
+      var g = byTab[t.id];
+      if (!g) { items.push({ id: t.id, title: t.title, icon: t.icon, tabs: [t] }); return; }
+      if (!seen[g.id]) { seen[g.id] = { id: g.id, title: g.title, icon: g.icon, tabs: [] }; items.push(seen[g.id]); }
+      seen[g.id].tabs.push(t);
+    });
+    return items.map(function (it) {
+      var t = it.tabs[0];
+      return it.tabs.length === 1 ? { id: t.id, title: t.title, icon: t.icon, tabs: it.tabs } : it;
+    });
+  }
+
+  // gruba dönünce en son açılan sekmesi gelir
+  function lastIn(it) {
+    var id = store.get("grp:" + it.id);
+    return it.tabs.some(function (t) { return t.id === id; }) ? id : it.tabs[0].id;
+  }
+
+  function renderRail(tabs) {
+    var rail = $("rail"), items = railItems(tabs), cur = null;
+    rail.innerHTML = "";
+    rail.className = "rail" + (items.length > 5 ? " dense" : "");   // 6+ öğe dikeyde sığsın
+    items.forEach(function (it) {
+      var has = it.tabs.some(function (t) { return t.id === currentTab; });
+      if (has) cur = it;
+      var b = el("button", has ? "on" : "");
+      b.title = it.title;                // ray sadece ikon gösterir, ad ipucunda
+      b.appendChild(iconEl(it.icon));
+      b.appendChild(el("span", "", it.title));
+      b.onclick = function () { if (!has) goTab(lastIn(it)); };
       rail.appendChild(b);
+    });
+    renderSubtabs(cur);
+  }
+
+  function renderSubtabs(it) {
+    var box = $("subtabs");
+    box.innerHTML = "";
+    if (!it || it.tabs.length < 2) { box.className = "subtabs"; return; }
+    store.set("grp:" + it.id, currentTab);
+    box.className = "subtabs show";
+    it.tabs.forEach(function (t) {
+      var b = el("button", t.id === currentTab ? "on" : "", t.title);
+      b.onclick = function () { goTab(t.id); };
+      box.appendChild(b);
     });
   }
 
@@ -350,14 +393,24 @@
       main.classList.add("enter");
     }
     litNext = {};
-    // art arda gelen list'ler yan yana sütunlara, art arda gelen buttons'lar tek satıra dizilir.
-    // "side": true olan bölüm bir öncekinin sağına yerleşir (örn. Modlar: ana kart + mod düğmeleri).
+    var last = 0;
+    sections.forEach(function (s) { if (s.page > last) last = s.page; });
+    if (last) pager(main, sections, last + 1);
+    else layout(main, sections);
+    litPrev = litNext;
+    // ana kart ekrandayken üst çubuktaki ada aynı şeyi tekrar göstermesin
+    document.body.classList.toggle("has-hero", !!main.querySelector(".hero"));
+  }
+
+  // art arda gelen list'ler yan yana sütunlara, art arda gelen buttons'lar tek satıra dizilir.
+  // "side": true olan bölüm bir öncekinin sağına yerleşir (örn. Modlar: ana kart + mod düğmeleri).
+  function layout(box, sections) {
     var group = null, gtype = null, prev = null;
     sections.forEach(function (s) {
       var node = section(s);
       if (s.side && prev) {
         var duo = el("div", "duo");
-        main.replaceChild(duo, prev);
+        box.replaceChild(duo, prev);
         duo.appendChild(prev);
         duo.appendChild(node);
         prev = group = gtype = null;
@@ -368,19 +421,78 @@
         if (!group || gtype !== s.type) {
           group = el("div", s.type === "list" ? "cols" : "brow");
           gtype = s.type;
-          main.appendChild(group);
+          box.appendChild(group);
         }
         group.appendChild(node);
       } else {
         group = null;
         gtype = null;
-        main.appendChild(node);
+        box.appendChild(node);
         prev = node;
       }
     });
-    litPrev = litNext;
-    // ana kart ekrandayken üst çubuktaki ada aynı şeyi tekrar göstermesin
-    document.body.classList.toggle("has-hero", !!main.querySelector(".hero"));
+  }
+
+  // Sayfalı sekme: bölümlerde "page": n (0'dan) varsa sekme yan yana sayfalara bölünür; parmakla (ya da fareyle)
+  // sola/sağa kaydırılır, alttaki noktalara dokununca da geçilir. Yenilemelerde açık sayfa korunur (pageOf).
+  var pageOf = {};
+  function pager(main, sections, count) {
+    var cur = Math.min(pageOf[currentTab] || 0, count - 1);
+    var view = el("div", "pager"), track = el("div", "ptrack"), dots = el("div", "pdots");
+    for (var i = 0; i < count; i++) {
+      var pg = el("div", "page");
+      layout(pg, sections.filter(function (s) { return (s.page || 0) === i; }));
+      track.appendChild(pg);
+      var d = el("button", i === cur ? "on" : "");
+      d.onclick = (function (k) { return function () { go(k); }; })(i);
+      dots.appendChild(d);
+    }
+    view.appendChild(track);
+    main.appendChild(view);
+    main.appendChild(dots);
+
+    function place(dx, anim) {
+      track.style.transition = anim ? "transform .35s ease" : "none";
+      track.style.transform = "translate3d(" + (-cur * 100) + "%,0,0) translate3d(" + dx + "px,0,0)";
+    }
+    function go(k) {
+      cur = Math.max(0, Math.min(count - 1, k));
+      pageOf[currentTab] = cur;
+      for (var j = 0; j < dots.childNodes.length; j++) dots.childNodes[j].className = j === cur ? "on" : "";
+      place(0, true);
+    }
+    place(0, false);
+
+    // kaydırma: önce yön belli olur; yataysa sayfa parmağı izler, dikeyse içerideki liste kayar
+    var x0 = null, y0 = 0, dx = 0, horiz = null;
+    function start(x, y) { x0 = x; y0 = y; dx = 0; horiz = null; }
+    function move(x, y, e) {
+      if (x0 === null) return;
+      dx = x - x0;
+      if (horiz === null && (Math.abs(dx) > 8 || Math.abs(y - y0) > 8)) horiz = Math.abs(dx) > Math.abs(y - y0);
+      if (!horiz) return;
+      if (e.cancelable) e.preventDefault();
+      if ((cur === 0 && dx > 0) || (cur === count - 1 && dx < 0)) dx = dx / 3;   // kenarda direnç
+      place(dx, false);
+    }
+    function end() {
+      if (x0 === null) return;
+      x0 = null;
+      if (horiz && Math.abs(dx) > view.offsetWidth * 0.18) go(cur + (dx < 0 ? 1 : -1));
+      else if (horiz) place(0, true);
+    }
+    view.addEventListener("touchstart", function (e) { start(e.touches[0].clientX, e.touches[0].clientY); }, false);
+    view.addEventListener("touchmove", function (e) { move(e.touches[0].clientX, e.touches[0].clientY, e); }, false);
+    view.addEventListener("touchend", end, false);
+    view.addEventListener("touchcancel", end, false);
+    view.addEventListener("mousedown", function (e) { start(e.clientX, e.clientY); }, false);
+    view.addEventListener("mousemove", function (e) { if (e.buttons) move(e.clientX, e.clientY, e); }, false);
+    view.addEventListener("mouseup", end, false);
+    view.addEventListener("mouseleave", end, false);
+    // sürükleme bir sayfa geçişiyse içerideki düğmeye tıklama sayılmasın
+    view.addEventListener("click", function (e) {
+      if (horiz) { e.stopPropagation(); e.preventDefault(); horiz = null; }
+    }, true);
   }
 
   // Bir öğe yeni aktif olduysa (önceki çizimde değildi) vurgu rengi bir anda değil, yumuşakça dolsun.
@@ -521,7 +633,7 @@
   // ---------- oyun teması ----------
   // Sunucu /api/ui cevabında "theme" gönderir (modules/games.py). null = varsayılan sade tema.
   // Sade tema: oyun sadece vurgu rengini değiştirir, zemin ve yazı rengi hep aynı koyu kalır (oyunun bg/fg'si kullanılmaz).
-  var BG = "#0b0b0c", FG = "#f2f2f2";
+  var BG = "#000000", FG = "#f2f2f2";
   var DEFAULT_THEME = { id: "", accent: FG, accent2: FG, fx: "" };
   var themeId = null;
 
@@ -771,11 +883,12 @@
     var o = $("mpanel");
     if (!media) { closeMedia(); return; }
     o.innerHTML = "";
+    o.onclick = function (e) { if (e.target === o) closeMedia(); };   // kartın dışına dokununca kapanır
+    var row = el("div", "mprow");
     var x = el("button", "ib mpx");
     x.innerHTML = icon("close");
     x.onclick = closeMedia;
-    o.appendChild(x);
-    var row = el("div", "mprow");
+    row.appendChild(x);
     var cw = el("div", "mpcover");
     cw.appendChild(coverEl("big"));
     row.appendChild(cw);
@@ -1087,7 +1200,9 @@
       if (!d.n || offline || !ui || !ui.tabs || !ui.tabs.length) return;
       var tabs = ui.tabs, i = -1;
       tabs.forEach(function (t, j) { if (t.id === currentTab) i = j; });
-      var to = d.step ? tabs[(i + d.step + tabs.length) % tabs.length] : tabs[d.tab];
+      // {id}: masaüstü dock'u (modules/dock.py) · {step}: ←/→ kısayolu · {tab}: 1-9 kısayolu
+      var to = d.id ? tabs.filter(function (t) { return t.id === d.id; })[0]
+        : d.step ? tabs[(i + d.step + tabs.length) % tabs.length] : tabs[d.tab];
       if (!to) return;
       closePanels();
       goTab(to.id);

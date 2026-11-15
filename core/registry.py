@@ -20,6 +20,7 @@ Eklentiler: eklentiler/<ad>/eklenti.py aynı dekoratörleri kullanır, modüller
 eklentiler/<ad>/web/ içindeki .js/.css dosyalarını core/server.py index.html'e ekler. Rehber: eklentiler/EKLENTI_REHBERI.md
 """
 import importlib, os, traceback
+import config
 from core import state
 from core.system import BASE, invalidate
 
@@ -27,6 +28,12 @@ TABS, ACTIONS, STATUSES, STARTERS, EXTRAS, SECTIONS, ROUTES, POSTS, STREAMS = []
 STOPPERS = []
 FOCUS = []       # [(öncelik, fn)] — odak adası (üst çubuk), en yüksek öncelikli öğe büyük gösterilir
 PLUGINS = []     # yüklenen eklentiler: [{"id", "dir"}]
+CURRENT_TAB = None   # telefonun son istediği sekme (ui())
+
+
+def visible_tabs():
+    """Rayda görünen sekmeler, sırasıyla: [{"id", "title", "icon", ...}] (masaüstü dock'u kullanır)."""
+    return [t for t in sorted(TABS, key=lambda t: t["order"]) if _visible(t)]
 PLUGIN_DIR = os.path.join(BASE, "eklentiler")
 
 
@@ -229,9 +236,11 @@ def _sections(t):
 def ui(tab_id=None, light=False):
     """Sadece istenen sekmenin içeriği hesaplanır (diğerleri sections=None), böylece
     arka planda gereksiz yere araç çalıştırılmaz. light=True: sadece o sekme, durum etiketi yok."""
+    global CURRENT_TAB
     ordered = [t for t in sorted(TABS, key=lambda t: t["order"]) if _visible(t)]
     if not any(t["id"] == tab_id for t in ordered) and ordered:
         tab_id = ordered[0]["id"]
+    CURRENT_TAB = tab_id                 # telefonda açık sekme (masaüstü dock'u vurgular)
     tabs = []
     for t in ordered:
         if light and t["id"] != tab_id:
@@ -248,7 +257,8 @@ def ui(tab_id=None, light=False):
                 chips.append(v)
         except Exception:
             pass
-    return _extras({"tabs": tabs, "status": chips, "mode": state.mode, "tab": tab_id})
+    return _extras({"tabs": tabs, "status": chips, "mode": state.mode, "tab": tab_id,
+                    "groups": getattr(config, "TAB_GROUPS", [])})
 
 
 def call(name, params):

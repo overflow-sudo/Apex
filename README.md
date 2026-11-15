@@ -17,7 +17,7 @@ Voicemeeter ayarı), o an ne olup bittiğini (çalan şarkı, açık oyun, kriti
 
 | Sekme / parça | Ne yapar |
 |---|---|
-| **Modlar** | Solda o anki durumu gösteren ana kart (çalan şarkı, açık oyun, kritik pil; boşta saat), sağda mod düğmeleri. Mod; ekranları, ana ekranı, Windows varsayılan ses aygıtlarını ve isteğe bağlı bir Voicemeeter ayarını uygular. Gamepad'e dokununca Oyun moduna kendiliğinden geçebilir. |
+| **Modlar** | Solda o anki durumu gösteren ana kart (çalan şarkı, açık oyun, kritik pil; boşta saat), sağda mod düğmeleri. Mod; ekranları, ana ekranı, Windows varsayılan ses aygıtlarını ve isteğe bağlı bir Voicemeeter ayarını uygular. |
 | **Ekran** | Tek bir monitörü açık bırak ya da hepsini aç. |
 | **Ses** | Varsayılan çıkış ve girişi listeden seç. |
 | **Sistem** | CPU / GPU / RAM / VRAM kullanımı, CPU ve GPU sıcaklığı, açık kalma süresi; fare / klavye / kulaklık pili. |
@@ -79,9 +79,11 @@ Voicemeeter ayarı), o an ne olup bittiğini (çalan şarkı, açık oyun, kriti
 
 ### Güncelleme
 
-Geliştirme kopyasında değişiklik yaptıktan (ya da `git pull` ettikten) sonra **`Kur.bat`'ı tekrar çalıştır.** Çalışan kumandayı durdurur,
-dosyaları kopyalar ve yeniden başlatır. Telefondaki sayfa yeni sürümü görünce kendini yeniler. Kaynaktan silinen modül ve eklentiler
-çalışan kopyadan da silinir; `yerel\` (aygıt seçimlerin) ve `cache\` korunur.
+Kendiliğinden: çalışan kumanda, `Kur.bat`'ı çalıştırdığın klasörü (geliştirme kopyası, yolu `C:\PC_Kumanda\kurulum\kaynak.txt`'de)
+3 sn'de bir izler. Bir dosya değişince (ya da `git pull` edince) birkaç saniye içinde kopyalar ve yeniden başlar; telefondaki sayfa
+yeni sürümü görünce kendini yeniler. Kaynaktan silinen modül ve eklentiler çalışan kopyadan da silinir; `yerel\` (aygıt seçimlerin)
+ve `cache\` korunur. Kapatmak için `config.py` → `AUTO_UPDATE = False`. `Kur.bat`'ı tekrar çalıştırmak sadece `kurulum\`
+değiştiyse (görev, güvenlik duvarı, port) gerekir.
 
 ### Kaldırma
 
@@ -101,7 +103,6 @@ Konsola telefonda açılacak adresi yazar. Bu şekilde güvenlik duvarı kuralı
 |---|---|---|
 | `PORT` | `8765` | Web sunucusunun portu. Değiştirirsen `Kur.bat`'ı tekrar çalıştır (güvenlik duvarı kuralı da güncellenir). |
 | `PIN` | `""` | Boş değilse telefon ilk açılışta PIN sorar ve tarayıcıda saklar. |
-| `AUTO_GAMEPAD` | `True` | Gamepad'e (XInput) dokununca Oyun moduna geç. |
 | `POLL_SECONDS` | `8` | Arayüzün durumu yenileme aralığı (saniye). |
 | `AUTO_RELOAD` | `True` | `.py` dosyaları değişince kumanda kendini yeniden başlatır. |
 | `BATTERY_LOW` | `15` | Pil bu yüzdenin altına inince odak adasında uyarı. |

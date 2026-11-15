@@ -2,7 +2,7 @@
 Modlar config.PROFILES[...]["voicemeeter"] ile bir XML verir (Voicemeeter'da Menu > Save Settings ile kaydedilmiş);
 mod uygulanınca "Command.Load" ile o XML yüklenir. Voicemeeter kapalıysa açılır.
 """
-import ctypes, os, time
+import ctypes, os, subprocess, time
 from core.procs import IS_WIN
 from core.system import BASE, log
 
@@ -30,6 +30,17 @@ def _lib():
     return _dll
 
 
+def _start(dll):
+    """Voicemeeter kapalıysa açar, 64-bit Potato'yu tercih eder. RunVoicemeeter(3) 32-bit voicemeeter8.exe'yi açıyor;
+    o da ASIO aygıtlı müzik.xml yüklenince ~1 sn içinde çöküyordu (0xc0000409, 2026-11-07/08 olay kayıtları)."""
+    d = os.path.dirname(_dll_path())
+    exe = os.path.join(d, "voicemeeter8x64.exe")
+    if os.path.exists(exe):
+        subprocess.Popen([exe], cwd=d)
+    else:
+        dll.VBVMR_RunVoicemeeter(3)         # 3 = Potato
+
+
 def load(xml):
     """xml: proje klasörüne göre ya da tam yol. Yüklendiyse True; olmazsa log'a yazar, False döner (mod yine uygulanır)."""
     path = xml if os.path.isabs(xml) else os.path.join(BASE, xml)
@@ -47,11 +58,15 @@ def load(xml):
     r = dll.VBVMR_Login()          # 0 = bağlandı, 1 = Voicemeeter kapalı, <0 = hata
     try:
         if r == 1:
-            dll.VBVMR_RunVoicemeeter(3)     # 3 = Potato
-            for _ in range(20):
+            _start(dll)
+            for _ in range(30):
                 time.sleep(0.5)
                 if dll.VBVMR_IsParametersDirty() >= 0:
+                    time.sleep(2)           # bağlandı ama motor hâlâ açılıyor: ayarı hemen gönderme
                     break
+            else:
+                log("Voicemeeter açılamadı, ayar yüklenmedi:", os.path.basename(path))
+                return False
         elif r < 0:
             log("Voicemeeter'a bağlanılamadı (%d)" % r)
             return False

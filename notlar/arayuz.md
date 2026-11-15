@@ -78,14 +78,24 @@
   Hepsi `prefers-reduced-motion`'da kapanır. Sadece opacity/transform animasyonu (eski telefon).
 - Ambient: `IDLE_MS` (90 sn) dokunulmazsa ve en öndeki odak çalan şarkıysa medya paneli kendiliğinden açılır
   (`.mpanel.ambient`). Oyun ya da kritik pil öne geçerse ya da şarkı durursa kendiliğinden kapanır.
+- Medya paneli (2026-11-02) tam ekran değil: arayüzün üstünde ortada kart (`.mprow`, en fazla 600 px), arkası karartılır,
+  kartın dışına dokununca kapanır.
 - Test: `focus_test.py` benzeri betik — `procs.IS_WIN=False`, `media.current`/`games._auto`/`battery.latest` sahte,
   127.0.0.1'de ayrı portta sunucu; 780×360'ta tarayıcı panosunda doğrulandı.
 
 ## Sade tema (Tesla tarzı) — 2026-10-31, 1. adım
 - Emir'in isteği: Tesla ekranları kadar sade, ama hiçbir işlev kaybolmadan. Ekranda tek bir ana şey, gerisi ikon ve boşluk.
-- `style.css` baştan yazıldı. Değişkenler: `--bg #0b0b0c`, `--panel #18181a` (kart), `--panel2 #232326` (basılı/seçili satır),
+- `style.css` baştan yazıldı. Değişkenler: `--bg #000000` (2026-11-14'e kadar #0b0b0c), `--panel #18181a` (kart), `--panel2 #232326` (basılı/seçili satır),
   `--dim`, `--mute`, `--warn #ff6b5e` (kritik pil, sıcak gösterge, Kapat), `--r` köşe. Eklentiler `--line-hi`, `--mono`, `--dim`
   kullandığı için bu adlar duruyor. Oyun efektleri (`.fx-*`) ve kapalı ekranındaki gözler aynen korundu.
+- Sekme grupları (2026-11-02, `config.TAB_GROUPS`, app.js `railItems/renderSubtabs`): rayda grup başına tek ikon
+  (Kontrol `sliders`: Modlar/Ekran/Ses/Tema · Durum `pulse`: Sistem/Sağlık/Portföy), açık grubun sekmeleri üst çubukta saatin
+  yanında yazı olarak. Gruba dönünce en son açılan sekmesi gelir (`localStorage grp:<id>`). Grupta görünen tek sekme kalırsa
+  grup yerine o sekme gösterilir. Gruba yazılmayan sekmeler (Müzik, Harita, yeni eklentiler) rayda tek başına. Klavye
+  kısayolları (Ctrl+Alt+Shift) hâlâ düz sekme sırasıyla gezer. Sunucu grupları tam `/api/ui` cevabında `groups` alanıyla gönderir.
+- Sayfalı sekme (2026-11-02, app.js `pager`): bölümlerde `"page": n` (0'dan) varsa sekme yan yana sayfalara bölünür, parmakla
+  ya da fareyle sola/sağa kaydırılır, altta noktalar (dokununca da geçer). Açık sayfa yenilemelerde korunur (`pageOf`, sekme başına).
+  Yön ilk 8 px'te belli olur: dikey hareket içerideki listeyi kaydırır. Örnek: Sağlık sekmesi (1. sayfa sağlık, 2. sayfa Antrenman).
 - Ray sadece ikon (sekme adı `title`'da), seçili ikon yuvarlak zeminli ve vurgu renginde. Üst çubukta marka yok, saat solda,
   durum etiketleri kutusuz düz metin (· ile ayrılır). Kart numaraları ve "● AKTİF" etiketi gizli. Göstergeler ince düz çubuk.
 - Oyun teması: `applyTheme` sadece `--ac/--ac2/--on-ac` ayarlar, oyunun `bg/fg`'si kullanılmaz. Filigran logo (`#wm`) gizli.
@@ -113,3 +123,19 @@
 - Ekran alt yazısı "ana ekran" / "kapalı", sıcaklık kartları "CPU sıcaklığı" / "GPU sıcaklığı", başlık "Açık kalma süresi".
 - Görsel kontrol: tarayıcı panosu daralırsa 780×360 küçülerek gösterilir ve emülasyon sıfırlanır; ölçüm için
   `scrollHeight - clientHeight` ile taşma kontrolü yap, ekran görüntüsünü pano genişken al.
+
+## Masaüstü dock'u (`modules/dock.py`, 2026-11-07)
+- Fare PC ekranının **en sağdaki** monitörünün sağ kenarına, dikeyde %20–%80 bandına gelip 150 ms durunca sağdan koyu panel açılır.
+  Köşeler bilerek boş: büyütülmüş pencerenin kapat düğmesi rahat tıklansın. Fare panelden 400 ms uzak kalınca kapanır.
+- Görünmez şerit penceresi yok: imleç 80 ms'de bir `GetCursorPos` ile okunur (kenardaki kaydırma çubuğu/düğmeler engellenmez).
+  Ekran düzeni 2 sn'de bir yeniden okunur (mod değişince en sağdaki ekran değişebilir).
+- Sekmeler telefondaki ray gibi gruplu (`config.TAB_GROUPS`, grupta tek sekme kalırsa başlıksız). Telefonda açık sekme
+  (`registry.CURRENT_TAB`: son `/api/ui` isteğinin sekmesi) vurgu rengiyle dolu; oyun açıkken oyunun vurgu rengi.
+- Tıklama → `hotkeys._push({"id": sekme})` → telefon `/nav/stream`'de `{id}` olayını alır, `goTab` (app.js navStream).
+- Tam ekran pencere öndeyse (oyun, tam ekran video) açılmaz. Panel `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`: odak çalmaz,
+  görev çubuğunda görünmez. Windows 11'de DWM ile yuvarlak köşe. tkinter (stdlib) kendi iş parçacığında, DPI farkında.
+- Kapatmak: `config.DOCK = False`. Renkler `web/style.css` ile aynı sabitler (tk CSS değişkeni okuyamaz).
+- Test: ekran görüntüsünde yarı saydam (alfa) pencere için `BitBlt` + `CAPTUREBLT` gerekir (.NET CopyFromScreen göstermez).
+  Testte fare panelde olmadığı için panel 400 ms'de kendini kapatır; `step`'i durdurmak gerekir.
+- Doğrulanan: panel çizimi (780 değil, 1920×1080 ekranda), kenar/köşe/uzaklaşma davranışı (sahte imleçle), çalışan kopyada hatasız
+  başlama. Doğrulanmayan: tıklayınca telefonun sekme değiştirmesi (telefon gerekir).

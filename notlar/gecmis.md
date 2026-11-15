@@ -3,6 +3,27 @@
 (CLAUDE.md'den taşındı, 2026-10-31. Genel kurallar CLAUDE.md'de.)
 
 ## Değişiklik geçmişi
+- 2026-11-14: Zemin tam siyah (`--bg #000000`, eskiden #0b0b0c); kartlar aynı.
+- 2026-11-09: Voicemeeter kapalıysa 64-bit sürüm açılır (32-bit, müzik.xml'de çöküyordu). Çöken NirSoft aracı hata penceresi açmaz, okuma hata sayılır. 120 Hz kilidi tam ekranda beklemede.
+- 2026-11-08: EI242QR P hep 120 Hz (`config.MONITOR_HZ`, `modules/screens.py`).
+- 2026-11-08: Gamepad'e basınca otomatik Oyun moduna geçiş kaldırıldı (`AUTO_GAMEPAD`, XInput izleyici).
+- 2026-11-07: Masaüstü dock'u (`modules/dock.py`): fare PC ekranının en sağ kenarına gelince sekme paneli açılır,
+  tıklanan sekme telefonda açılır.
+- 2026-11-07: Kendiliğinden güncelleme (`core/guncelle.py`): çalışan kopya geliştirme kopyasını izleyip değişeni alıyor,
+  Kur.bat sadece ilk kurulum için.
+- 2026-11-07: Modlar sekmesinde basılan mod seçili görünüyor: `current()` önce son basılan modu dener (`state.mode`,
+  yeniden başlatınca `yerel/bu_pc.json` → `son_mod`). Modlar sadece Voicemeeter XML'iyle ayrılınca ve Müzik ekranlara
+  dokunmayınca hep Oyun/Masaüstü seçili görünüyordu. Önbellek: invalidate'ten önce başlamış okuma eski durumu yazmıyor.
+- 2026-11-07: Önbellekte aynı anda tek okuma; takılan NirSoft aracı /api/ui'yi dakikalarca bekletmiyor, başarısız okuma
+  (boş liste) iyi değerin üstüne yazılmıyor. 2026-11-04 gecesi log: SoundVolumeView 30 sn zaman aşımı, /api/ui 100–234 sn.
+- 2026-11-04: Slayt gösterisi sadece ana ekranda (Modlar sekmesi) başlar (APEX `sekmeler`).
+- 2026-11-04: Birden çok kullanıcı açıkken portu ekrandaki oturumun kumandası tutar (mod tuşları başka kullanıcının
+  arka plandaki oturumuna gidiyordu). Aynı oturumda tek örnek mutex ile.
+- 2026-11-02: Sayfalı sekme (section `"page"`, kaydırarak geçiş). Antrenman ayrı sekme değil, Sağlık sekmesinin 2. sayfası;
+  takvim renkleri sade temaya uydu (ağırlık vurgu rengi, kardiyo gri, diğer koyu gri).
+- 2026-11-02: Sekme grupları (`config.TAB_GROUPS`): rayda Kontrol / Müzik / Durum, grubun sekmeleri üst çubukta yazı olarak.
+  Slayt gösterisine Sağlık slaytı; Sistem ve Müzik sekmesinde ve medya paneli açıkken slayt başlamaz. "Şu an çalıyor"
+  tam ekran değil ortada kart. Üst çubuktaki nabız rozeti kaldırıldı.
 - 2026-11-01: APEX ve EAMusic hep açık: eklentilerde 30 sn'lik bekçi, kapanırsa yeniden başlatır; "Aç" düğmeleri kaldırıldı.
 - 2026-11-01: Müzik sekmesinde canlı spektrum (32 çubuk, kapağın altında): EAMusic sayfası çalan sesi Web Audio `AnalyserNode` ile
   ölçüp `/api/remote/spectrum`'a 25/sn gönderir, eklenti `@stream("/applemusic/spektrum")` ile telefona aktarır. Ayrıntı

@@ -28,8 +28,8 @@ Bulut oturumlarında genelde Windows'ta komut çalıştıramıyorum (`device_bas
 | `desk` | Masaüstü | İkisi de açık, ana ekran EI242QR | HyperX | HyperX |
 | `music` | Müzik | değişmez | USB AUDIO (Hoparlör) | USB AUDIO (Hat) |
 
-Gamepad'de bir tuşa basılınca (XInput) program otomatik olarak `tv` moduna geçer (`AUTO_GAMEPAD`).
-Hangi modun aktif olduğu kaydedilmez; ekran ve ses durumuna bakılarak hesaplanır (`modes.current()`).
+Gamepad'e basınca otomatik Oyun moduna geçiş 2026-11-08'de Emir'in isteğiyle kaldırıldı (`AUTO_GAMEPAD`, XInput izleyici).
+Hangi modun aktif olduğu ekran ve ses durumuna bakılarak hesaplanır, önce son basılan mod denenir (`modes.current()`, aşağıda).
 Hiçbir mod uymuyorsa üst çubukta "Mod · Özel" yazar.
 
 ### Bu PC'ye özel ayarlar ve kurulum sihirbazı (`core/local.py`, `modules/wizard.py`)
@@ -61,10 +61,21 @@ Hiçbir mod uymuyorsa üst çubukta "Mod · Özel" yazar.
 - Bu değerler hem `config.py`'de hem çalışan kopyadaki `yerel/bu_pc.json`'da (sihirbaz seçimleri config'in üstüne yazar;
   2026-11-01'de elle güncellendi). Sihirbaz yeniden çalıştırılırsa oradaki seçimler geçerli olur.
 - Remote API: `VoicemeeterRemote64.dll` (yolu kayıt defterindeki kaldırma anahtarından), `VBVMR_Login` (1 = Voicemeeter kapalı →
-  `VBVMR_RunVoicemeeter(3)` ile açılır), `VBVMR_SetParameterStringW("Command.Load", yol)`, kısa bekleme, `VBVMR_Logout`.
+  `voicemeeter8x64.exe` doğrudan açılır: `RunVoicemeeter(3)` 32-bit sürümü açıyor, o da ASIO'lu müzik.xml'de ~1 sn'de çöküyordu), `VBVMR_SetParameterStringW("Command.Load", yol)`, kısa bekleme, `VBVMR_Logout`.
   Okuma testi: `VBVMR_GetParameterStringW("Bus[0].device.name")`. Müzik XML'i yüklenince A1 ASIO oluyor, geri dönünce eski hali (doğrulandı).
 - **8 aynı adlı çıkış:** Potato'nun sanal girişleri Windows'ta 8 kez "Hoparlör (VB-Audio Voicemeeter VAIO)" olarak görünür ve
   SoundVolumeView komut satırı kimlikleri de aynıdır (eskiden hep ilki seçilirdi). `core/audio.list_devices` kayıt defterinden
   (`MMDevices\Audio\Render\{guid}\Properties`, `{233164c8-...},1`) pin adını okur: `vbvoicemeetervaio2023_outN_wave` →
   ad "Voicemeeter In N", kimlik Item ID (`{0.0.0.00000000}.{guid}`; SVV /SetDefault bunu kabul ediyor, denendi).
   "outN = şerit N" eşlemesi adlardan çıkarıldı (Out N = veri yolu N); ses çalarken seviyeyle doğrulanmadı.
+
+## Hangi mod seçili görünür (2026-11-07)
+`modes.current()` önce son basılan modu dener (`state.mode`; yeniden başlatınca `yerel/bu_pc.json` → `son_mod`), sistem hâlâ
+ona uyuyorsa o seçili görünür. Uymuyorsa (ekran/ses elle değişti) sırayla ilk uyan mod. Neden: bu PC'de üç modun ses
+aygıtları aynı (Voicemeeter In 6 / Out 6), farkı ekranlar ve Voicemeeter XML'i; XML sistemden okunamaz ve Müzik
+`monitors: keep` olduğu için her ekran durumuna uyar. Sırayla bakınca Müzik hiç seçili görünmüyordu.
+
+## Sabit yenileme hızı (`config.MONITOR_HZ`, 2026-11-08)
+`{"EI242QR": 120}`: `modules/screens.py` 10 sn'de bir bakar, monitör açıksa ve hızı farklıysa MultiMonitorTool `/SetMonitors` ile
+(çözünürlük ve konum aynı) geri alır; olmazsa 5 dk'da bir tekrar dener. Sadece ekrandaki oturumun kumandası uygular.
+EI242QR P 1080p'de 25–165 Hz arası destekliyor (120 dahil). `{}` = kapalı. Tam ekran pencere öndeyken dokunulmaz (oyun düşmesin), çıkınca düzeltilir.

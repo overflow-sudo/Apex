@@ -1,4 +1,4 @@
-/* APEX FINANCE eklentisi — "apex_portfoy" widget'ı + boşta portföy slayt gösterisi. Sadece window.PCK kullanır.
+/* APEX FINANCE eklentisi — "apex_portfoy" widget'ı + boşta slayt gösterisi (portföy, sağlık, sistem). Sadece window.PCK kullanır.
    Eski Android Chrome: ?. ?? replaceAll, sınıf alanları, async/await, flex gap yok; var + function kullan.
    Veri: her /api/ui cevabındaki "apex" alanı (eklenti.py → @extra), PIN korumalı. */
 (function () {
@@ -12,6 +12,7 @@
 
   var SVGNS = "http://www.w3.org/2000/svg";
   var son = null;           // son "apex" verisi
+  var saglik = null;        // sağlık eklentisinin özeti (eklentiler/saglik → @extra "saglik"); yoksa slayt atlanır
   var odak = [];            // son odak listesi (müzik çalıyorsa çekirdeğin medya ekranı öncelikli)
 
   // ---------- biçimlendirme ----------
@@ -224,7 +225,14 @@
   });
 
   function ayar() {
-    return (son && son.ayar) || { slayt: true, bosta_sn: 120, slayt_sn: 9, muzik_varken: true };
+    return (son && son.ayar) || { slayt: true, bosta_sn: 120, slayt_sn: 9, muzik_varken: true, sekmeler: ["modes"] };
+  }
+
+  // slayt sadece ana ekranda (Modlar sekmesi) başlar; başka sekmede ya da medya paneli açıkken başlamaz
+  function ekranEngel() {
+    var mp = document.getElementById("mpanel");
+    if (mp && mp.className.indexOf("show") >= 0) return true;
+    return (ayar().sekmeler || ["modes"]).indexOf(P.tab()) < 0;
   }
 
   function calan() {
@@ -239,7 +247,7 @@
     return !ayar().muzik_varken && !!calan();
   }
 
-  // slaytlar: portföy özeti (toplam birikim) + sistem durumu. Hangisinin verisi varsa o gösterilir.
+  // slaytlar: portföy özeti (toplam birikim) + sağlık + sistem durumu. Hangisinin verisi varsa o gösterilir.
   function ozetSlayti(p) {
     var ccy = p.para;
     var s = el("div", "apex-slide apex-slide-ozet");
@@ -302,16 +310,44 @@
     return s;
   }
 
+  function sayi(v, d) {
+    if (v === null || v === undefined) return "—";
+    return d ? v.toFixed(1).replace(".", ",") : num(v, false);
+  }
+
+  function oran(v, hedef) {
+    return v === null || v === undefined || !hedef ? null : v * 100 / hedef;
+  }
+
+  function saglikSlayti(h) {
+    var s = el("div", "apex-slide apex-slide-saglik");
+    s.appendChild(el("div", "apex-ss-label", "Sağlık · bugün" + (h.senkron ? " · senkron " + h.senkron : "")));
+    var g = el("div", "apex-ss-grid");
+    g.appendChild(olcer("Adım", sayi(h.adim), "", oran(h.adim, h.adim_hedef),
+      (h.km !== null && h.km !== undefined ? sayi(h.km / 1000, true) + " km · " : "") + "hedef " + sayi(h.adim_hedef), false));
+    g.appendChild(olcer("Aktif enerji", sayi(h.kcal), "kcal", oran(h.kcal, h.kalori_hedef), "hedef " + sayi(h.kalori_hedef), false));
+    g.appendChild(olcer("Egzersiz", sayi(h.dk), "dk", oran(h.dk, h.egzersiz_hedef), "hedef " + sayi(h.egzersiz_hedef), false));
+    var alt = [];
+    if (h.dinlenik !== null && h.dinlenik !== undefined) alt.push("dinlenik " + sayi(h.dinlenik));
+    if (h.hrv !== null && h.hrv !== undefined) alt.push("HRV " + sayi(h.hrv) + " ms");
+    var n = olcer("Nabız" + (h.nabiz_once ? " · " + h.nabiz_once : ""), sayi(h.nabiz), "bpm", null, alt.join(" · "), false);
+    n.className += " apex-ss-notrack";
+    g.appendChild(n);
+    s.appendChild(g);
+    return s;
+  }
+
   function slaytlar() {
     var list = [];
     var p = aktif(son);
     if (p) list.push(ozetSlayti(p));
+    if (saglik) list.push(saglikSlayti(saglik));
     if (son && son.sistem) list.push(sistemSlayti(son.sistem));
     return list;
   }
 
   function slaytVar() {
-    return !!(aktif(son) || (son && son.sistem));
+    return !!(aktif(son) || saglik || (son && son.sistem));
   }
 
   function altSatir() {
@@ -380,13 +416,14 @@
       else altSatir();   // çalan şarkı satırı güncel kalsın
       return;
     }
-    if (!a.slayt || document.hidden || !slaytVar() || muzikEngel()) return;
+    if (!a.slayt || document.hidden || !slaytVar() || muzikEngel() || ekranEngel()) return;
     if (Date.now() - sonDokunus >= a.bosta_sn * 1000) slaytAc();
   }, 5000);
 
   P.on("data", function (r) {
     if (r && r.apex) son = r.apex;
     if (r && r.focus) odak = r.focus;
+    if (r && "saglik" in r) saglik = r.saglik;
     if (ss && son && son.sistem && ss.stage.firstChild && ss.stage.firstChild.className.indexOf("apex-slide-sistem") >= 0) {
       var yeni = sistemSlayti(son.sistem);
       yeni.className += " apex-in apex-nofade";

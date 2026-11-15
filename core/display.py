@@ -22,6 +22,7 @@ def list_monitors():
             "label": labels.get(name, name),
             "res": (r.get("Resolution") or "").replace(" X ", "×"),
             "hz": r.get("Frequency", ""),
+            "pos": r.get("Left-Top", ""),
             "active": (r.get("Active") or "").strip().lower() == "yes",
             "primary": (r.get("Primary") or "").strip().lower() == "yes",
         })
@@ -61,6 +62,14 @@ def apply(keys, primary=None):
     for m in mons:
         if m["name"] not in wanted and m["active"]:
             run([MMT, "/disable", m["name"]])
+
+
+def set_hz(m, hz):
+    """Monitörün yenileme hızını değiştirir; çözünürlük ve konum aynı kalır. m: list_monitors() öğesi."""
+    w, h = m["res"].split("×")
+    x, y = [p.strip() for p in m["pos"].split(",")]
+    run([MMT, "/SetMonitors", "Name=%s Width=%s Height=%s DisplayFrequency=%d PositionX=%s PositionY=%s"
+         % (m["name"], w, h, hz, x, y)])
 
 
 def only(name):

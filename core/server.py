@@ -177,8 +177,8 @@ def local_ip():
 
 
 class Server(ThreadingHTTPServer):
-    # Windows'ta SO_REUSEADDR iki sürecin aynı portu almasına izin verir; kapatınca ikinci örnek
-    # bağlanamaz ve sessizce çıkar (aynı anda iki kullanıcı oturumu açıksa ilk açılan kazanır).
+    # Windows'ta SO_REUSEADDR iki sürecin aynı portu almasına izin verir; kapalıyken port tek süreçte kalır.
+    # Birden çok kullanıcı açıksa portu ekrandaki oturumun kumandası tutar (serve → _ekranda).
     allow_reuse_address = os.name != "nt"
     daemon_threads = True
 
@@ -193,24 +193,89 @@ HTTPD = None
 RESTARTING = False   # core/reloader kapatırken soket hatası yazılmasın
 
 
-def serve():
-    global HTTPD
-    # kendini yeniden başlatan kumandada eski süreç portu bırakana kadar biraz bekle
-    tries = 40 if os.environ.get("PCK_RESTART") else 1
-    for i in range(tries):
-        try:
-            HTTPD = httpd = Server(("0.0.0.0", config.PORT), Handler)
-            break
-        except OSError as e:
-            if i + 1 == tries:
-                print("Port %d kullanımda, kumanda zaten çalışıyor olabilir: %s" % (config.PORT, e))
-                return
-            time.sleep(0.25)
-    print("Telefondan ac: http://%s:%d" % (local_ip(), config.PORT))
+_MUTEX = None
+
+
+def _tek_ornek():
+    """Aynı oturumda ikinci kumanda açılmasın ("Local\\" ad alanı oturuma özel). Kendini yeniden başlatan
+    kumandada (PCK_RESTART) eski süreç çıkana kadar biraz bekler. False = bu oturumda zaten çalışıyor."""
+    global _MUTEX
+    if os.name != "nt":
+        return True
+    import ctypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateMutexW.restype = ctypes.c_void_p
+    k.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p]
+    k.CloseHandle.argtypes = [ctypes.c_void_p]
+    for _ in range(40 if os.environ.get("PCK_RESTART") else 1):
+        h = k.CreateMutexW(None, False, "Local\\PC_Kumanda")
+        if h and ctypes.get_last_error() != 183:      # 183 = ERROR_ALREADY_EXISTS
+            _MUTEX = h
+            return True
+        if h:
+            k.CloseHandle(h)
+        time.sleep(0.25)
+    return False
+
+
+def _ekranda():
+    """Bu kumanda ekrandaki (konsol) oturumda mı? True / False; oturum değişirken (konsolda oturum yok) None.
+    Hızlı kullanıcı değiştirmede arka plandaki oturumun kumandası portu bırakır: mod, ses ve ekran ayarları
+    kullanıcıya göre olduğu için telefon hep ekrandaki kullanıcıyı yönetmeli (2026-11-04 hatası)."""
+    if os.name != "nt":
+        return True
+    import ctypes
+    k = ctypes.windll.kernel32
+    oturum = ctypes.c_ulong()
+    if not k.ProcessIdToSessionId(k.GetCurrentProcessId(), ctypes.byref(oturum)):
+        return True
+    konsol = k.WTSGetActiveConsoleSessionId()
+    if konsol == 0xFFFFFFFF:
+        return None
+    return oturum.value == konsol
+
+
+def _dinle(httpd):
     try:
         httpd.serve_forever()
     except Exception:
-        if not RESTARTING:
+        if not RESTARTING:          # core/reloader soketi kapatınca gelen hata beklenen, log'a yazma
             raise
-        while True:
+
+
+def serve():
+    global HTTPD
+    if not _tek_ornek():
+        log("Bu oturumda kumanda zaten çalışıyor, çıkılıyor")
+        return
+    import threading
+    bekliyor = ""
+    while True:
+        if _ekranda() is False:
+            if bekliyor != "oturum":
+                log("Ekranda başka bir kullanıcı var; bu oturuma geçilince port alınacak")
+                bekliyor = "oturum"
+            time.sleep(2)
+            continue
+        try:
+            httpd = Server(("0.0.0.0", config.PORT), Handler)
+        except OSError as e:
+            # yeniden başlatmada eski süreç ya da az önce arka plana geçen oturumun kumandası portu henüz bırakmadı
+            if bekliyor != "port":
+                log("Port %d kullanımda, boşalınca alınacak: %s" % (config.PORT, e))
+                bekliyor = "port"
             time.sleep(1)
+            continue
+        HTTPD = httpd
+        bekliyor = ""
+        log("Telefondan ac: http://%s:%d" % (local_ip(), config.PORT))
+        threading.Thread(target=_dinle, args=(httpd,), name="http", daemon=True).start()
+        while not RESTARTING and _ekranda() is not False:
+            time.sleep(2)
+        if RESTARTING:                       # core/reloader soketi kapatıp süreçten çıkacak
+            while True:
+                time.sleep(1)
+        log("Oturum arka plana geçti, port bırakıldı")
+        HTTPD = None
+        httpd.shutdown()
+        httpd.server_close()

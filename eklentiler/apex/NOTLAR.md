@@ -29,7 +29,11 @@ Emir'in portföy uygulamasını (APEX FINANCE, `C:\Users\emir\Desktop\EABorsa`, 
 ## Ayarlar (`config.py` → `APEX = {...}`, hepsi isteğe bağlı)
 `url`, `klasor`, `otomatik_ac`, `otomatik_bekle`, `yenile`, `gecmis_yenile`, `slayt` (False = slayt kapalı), `bosta_sn`, `slayt_sn`,
 `sistem_slayt` (False = sistem slaytı yok),
-`muzik_varken` (True: müzik çalarken de slayt; False: çekirdeğin "şu an çalıyor" ekranına bırakır), `rozet`.
+`muzik_varken` (True: müzik çalarken de slayt; False: çekirdeğin "şu an çalıyor" ekranına bırakır),
+`sekmeler` (["modes"]: slayt sadece bu sekmeler açıkken başlar, yani ana ekranda; medya paneli açıkken başlamaz.
+2026-11-04 Emir: "sadece ana ekranda"), `rozet`.
+- Sağlık slaytı (2026-11-02): sağlık eklentisi varsa `/api/ui`'deki `saglik` alanından çizilir (portföy → sağlık → sistem).
+  Sağlık eklentisi kapalıysa alan gelmez, slayt atlanır.
 
 ## Doğrulananlar (2026-11-01, test kopyası port 8766, 780×360)
 - Eklenti yükleniyor, sekme çiziliyor, rakamlar APEX özetiyle aynı (₺235.376, K/Z +₺29.794 / +%14,49).

@@ -1,6 +1,6 @@
-"""Modlar sekmesi: her mod büyük bir kart + gamepad ile otomatik Oyun modu.
+"""Modlar sekmesi: her mod büyük bir kart.
 Modlar config.PROFILES'ta, bu PC'nin aygıt seçimleri yerel/bu_pc.json'da (core/local.py, modules/wizard.py)."""
-import ctypes, threading, time
+import threading
 import config
 from core import audio, display, local, state, voicemeeter
 from core.system import match
@@ -33,8 +33,14 @@ def _matches(p):
 
 
 def current():
-    """Sistemin şu anki durumuna uyan mod (elle değiştirildiyse None)."""
-    for key, p in local.profiles().items():
+    """Sistemin şu anki durumuna uyan mod (elle değiştirildiyse None).
+    Önce son basılan mod denenir: modlar bazen sadece Voicemeeter ayarıyla ayrılıyor (sistemden okunamaz) ve
+    "monitors": "keep" olan Müzik her ekran durumuna uyar; sırayla bakınca hep Oyun/Masaüstü seçili görünüyordu."""
+    profiles = local.profiles()
+    son = state.mode if state.mode in profiles else local.get("son_mod")
+    if son in profiles and _matches(profiles[son]):
+        return son
+    for key, p in profiles.items():
         if _matches(p):
             return key
     return None
@@ -82,6 +88,7 @@ def apply(name):
         if p.get("inp"):
             audio.set_by_key(p["inp"], audio.CAPTURE)
         state.mode = name
+        local.put("son_mod", name)          # yeniden başlatınca da hangi modun seçili olduğu bilinsin
 
 
 @status(order=10)
@@ -91,34 +98,6 @@ def mode_chip():
         return "Mod · Ayarlanmadı"
     p = config.PROFILES.get(current())
     return "Mod · " + p["title"] if p else "Mod · Özel"
-
-
-# ---------- Gamepad izleme (XInput) ----------
-class _XState(ctypes.Structure):
-    _fields_ = [("packet", ctypes.c_uint32), ("buttons", ctypes.c_uint16),
-                ("lt", ctypes.c_ubyte), ("rt", ctypes.c_ubyte),
-                ("lx", ctypes.c_short), ("ly", ctypes.c_short),
-                ("rx", ctypes.c_short), ("ry", ctypes.c_short)]
-
-
-def _watch():
-    try:
-        xin = ctypes.windll.xinput1_4
-    except Exception:
-        return
-    while True:
-        time.sleep(0.5)
-        if state.mode == "tv":
-            continue
-        for i in range(4):
-            s = _XState()
-            if xin.XInputGetState(i, ctypes.byref(s)) == 0 and s.buttons != 0:
-                try:
-                    apply("tv")
-                finally:
-                    from core.system import invalidate
-                    invalidate()
-                break
 
 
 @on_start
@@ -131,9 +110,3 @@ def warm_cache():
         except Exception as e:
             print("ön ısıtma hatası:", e)
     threading.Thread(target=go, daemon=True).start()
-
-
-@on_start
-def start_gamepad():
-    if config.AUTO_GAMEPAD and "tv" in config.PROFILES:
-        threading.Thread(target=_watch, daemon=True).start()

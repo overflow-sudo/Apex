@@ -2,11 +2,11 @@
    renk sadece önemli yerde. Yatay telefon (≈640–900 × 360–420 px) için tasarlandı. */
 :root {
   /* tema değişkenleri — oyun açıkken app.js (applyTheme) sadece vurguyu değiştirir, zemin koyu kalır */
-  --bg: #0b0b0c;
+  --bg: #000000;
   --fg: #f2f2f2;
   --ac: #f2f2f2;       /* vurgu: seçili kart, çubuk, oynat düğmesi */
   --ac2: #f2f2f2;      /* ikinci vurgu (efektler) */
-  --on-ac: #0b0b0c;    /* vurgu zemin üstündeki yazı */
+  --on-ac: #000000;    /* vurgu zemin üstündeki yazı */
   --panel: #18181a;    /* kart zemini */
   --panel2: #232326;   /* basılı / açık kart */
   --line: rgba(255,255,255,.06);
@@ -76,6 +76,17 @@ body.focus .chip:not(:first-child) { display: none; }
 .ib { flex: none; width: 34px; height: 34px; padding: 8px; color: var(--dim); border-radius: 17px; transition: color .25s, background-color .25s; }
 .ib:active { color: var(--fg); background: var(--panel); }
 
+/* ---------- grup sekmeleri: açık grubun sekmeleri saatin yanında yazı olarak (app.js renderSubtabs) ---------- */
+.subtabs { flex: none; display: none; }
+.subtabs.show { display: flex; }
+.subtabs button {
+  height: 30px; padding: 0 12px; border-radius: 15px; font-size: 13.5px; color: var(--dim); white-space: nowrap;
+  transition: color .25s, background-color .25s;
+}
+.subtabs button + button { margin-left: 2px; }
+.subtabs button.on { background: var(--panel); color: var(--fg); }
+.subtabs button:active { color: var(--fg); }
+
 /* ---------- odak adası: o an önemli olan tek şey (oyun, çalan şarkı, kritik pil) ----------
    Kapalıyken genişliği 0, açılırken yumuşakça genişler. Öğe değişince içerik kayarak girer (.swap). */
 .island {
@@ -120,6 +131,15 @@ body.focus .chip:not(:first-child) { display: none; }
 .main.enter { animation: enter .38s ease-out; }
 @keyframes enter { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: none; } }
 .boot { margin: auto; font-size: 14px; color: var(--dim); }
+/* sayfalı sekme (app.js pager): sayfalar yan yana, kaydırınca kayar; altta noktalar */
+.pager { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.ptrack { display: flex; height: 100%; }
+.page { flex: 0 0 100%; width: 100%; min-width: 0; height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.page > * + * { margin-top: var(--pad); }
+.main > .pdots { flex: none; display: flex; justify-content: center; margin-top: 6px; }
+.pdots button { width: 6px; height: 6px; margin: 0 3px; border-radius: 3px; background: var(--mute); transition: width .3s, background-color .3s; }
+.pdots button.on { width: 18px; background: var(--fg); }
+
 .sec { flex: none; min-height: 0; display: flex; flex-direction: column; }
 .sec.fill { flex: 1 1 auto; }
 .cols { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); grid-gap: var(--pad); }
@@ -321,7 +341,7 @@ body.has-hero .island.show { max-width: 0; opacity: 0; pointer-events: none; }
 @media (max-width: 700px) { .score .lg { display: none; } .chips { display: none; } }
 @media (max-width: 960px) { body.focus.has-score .chips { display: none; } }
 
-/* ---------- tam ekran paneller (medya, maçlar, güç): solarak gelir ---------- */
+/* ---------- paneller (medya kartı, maçlar, güç): solarak gelir ---------- */
 .mpanel, .match, .pwpanel {
   visibility: hidden; opacity: 0; pointer-events: none; transition: opacity .3s ease, visibility 0s linear .3s;
 }
@@ -330,28 +350,32 @@ body.has-hero .island.show { max-width: 0; opacity: 0; pointer-events: none; }
 .mpanel.show > *, .match.show > *, .pwpanel.show > * { transform: none; }
 .mpx { position: absolute; right: 10px; top: 8px; }
 
+/* "şu an çalıyor": tam ekran değil, arayüzün üstünde ortada bir kart; arkası karartılır, dışına dokununca kapanır */
 .mpanel {
-  position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 44; background: var(--bg);
-  display: flex; align-items: center; justify-content: center; padding: 16px 28px;
+  position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 44; background: rgba(0,0,0,.6);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
 }
-.mprow { display: flex; align-items: center; width: 100%; max-width: 760px; }
-.mpcover { flex: none; width: 40vh; height: 40vh; max-width: 230px; max-height: 230px; margin-right: 32px; border-radius: 12px; overflow: hidden; background: var(--panel); }
+.mprow {
+  position: relative; display: flex; align-items: center; width: 100%; max-width: 600px;
+  padding: 18px 22px; border-radius: 20px; background: var(--panel);
+}
+.mprow .mpx { right: 6px; top: 6px; }
+.mpcover { flex: none; width: 34vh; height: 34vh; max-width: 170px; max-height: 170px; margin-right: 24px; border-radius: 12px; overflow: hidden; background: var(--panel2); }
 .mpcover .big { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mpcover .ic.big { padding: 26%; color: var(--mute); }
 .mpinfo { flex: 1; min-width: 0; }
 .mpapp { font-size: 12px; color: var(--dim); }
-.mptitle { font-size: 28px; font-weight: 500; margin-top: 6px; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mptitle { font-size: 22px; font-weight: 500; margin-top: 6px; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .mpartist { font-size: 15px; color: var(--dim); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mpbar { height: 4px; margin-top: 22px; border-radius: 2px; background: var(--line-hi); overflow: hidden; }
+.mpbar { height: 4px; margin-top: 16px; border-radius: 2px; background: var(--line-hi); overflow: hidden; }
 .mpbar .f { height: 100%; width: 0; border-radius: 2px; background: var(--ac); transition: width 1s linear; }
 .mptime { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--dim); margin-top: 6px; font-variant-numeric: tabular-nums; }
 .mpctl { display: flex; align-items: center; margin-top: 14px; }
 .mpb { flex: none; width: 52px; height: 52px; padding: 15px; margin-right: 14px; border-radius: 26px; color: var(--fg); }
 .mpb.pp { width: 60px; height: 60px; padding: 18px; background: var(--ac); color: var(--on-ac); border-radius: 30px; }
-.mpb:active { transform: scale(.94); background: var(--panel); }
+.mpb:active { transform: scale(.94); background: var(--panel2); }
 .mpb.pp:active { background: var(--ac); }
 /* ambient: dokunulmayınca kendiliğinden açılan "şu an çalıyor" ekranı */
-.mpanel.ambient .mptitle { font-size: 34px; }
 .mpanel.ambient .mpb:not(.pp) { opacity: .5; }
 
 .match {

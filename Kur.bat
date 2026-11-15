@@ -6,7 +6,7 @@ echo  PC KUMANDA // kurulum ve guncelleme
 echo  ------------------------------------
 echo  Program C:\PC_Kumanda klasorune kopyalanacak ve bu bilgisayarda
 echo  oturum acan HER kullanici icin otomatik baslayacak.
-echo  Guncellemeden sonra da bu dosyayi tekrar calistir.
+echo  Sadece ilk kurulumda gerekir: sonraki degisiklikleri kumanda kendisi alir.
 echo.
 echo  Yonetici izni istenecek...
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$p = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','\"%~dp0kurulum\kur.ps1\"'; exit $p.ExitCode"

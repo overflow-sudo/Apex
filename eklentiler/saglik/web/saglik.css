@@ -1,0 +1,62 @@
+/* Sağlık eklentisi — Sağlık sekmesinin 2. sayfası (Antrenman). Sadece tema değişkenleri (--ac, --on-ac, --panel, --fg, --dim,
+   --mute, --line, --r, --bg) kullanılır; takvim de sade temaya uyar: ağırlık vurgu rengi, kardiyo gri, diğer koyu gri.
+   Eski Android Chrome: flex gap / aspect-ratio / inset yok → margin ve grid-gap. */
+
+.saglik-ant {
+  display: grid; grid-template-columns: 300px 1fr; grid-gap: 8px;
+  flex: 1 1 auto; min-height: 0;
+}
+
+/* ---------- takvim ---------- */
+.saglik-tk { background: var(--panel); border-radius: var(--r); padding: 8px 10px; display: flex; flex-direction: column; min-height: 0; }
+.saglik-tk-bas { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.saglik-tk-ay { background: none; border: 0; color: var(--fg); font: inherit; font-size: 15px; padding: 2px 8px; }
+.saglik-tk-ok { background: var(--panel2); border: 0; color: var(--fg); border-radius: 50%; width: 28px; height: 28px; padding: 0;
+  display: flex; align-items: center; justify-content: center; }
+.saglik-tk-ok .ic { width: 16px; height: 16px; }
+.saglik-tk-adlar { display: grid; grid-template-columns: repeat(7, 1fr); color: var(--dim); font-size: 10px; text-align: center; margin-bottom: 2px; }
+.saglik-tk-izgara { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(6, 1fr); grid-gap: 3px;
+  flex: 1 1 auto; min-height: 0; }
+.saglik-tk-g { background: var(--panel2); border: 0; border-radius: 8px; color: var(--fg); font: inherit; font-size: 12px;
+  padding: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.saglik-tk-g.saglik-dis { background: transparent; color: var(--mute); }
+.saglik-tk-g.saglik-bugun { box-shadow: 0 0 0 2px var(--bg) inset, 0 0 0 4px var(--fg) inset; font-weight: 700; }   /* her dolguda görünsün */
+
+.saglik-r-guc { background: var(--ac) !important; color: var(--on-ac) !important; }
+.saglik-r-kardiyo { background: var(--dim) !important; color: var(--bg) !important; }
+.saglik-r-guc-kardiyo { background: linear-gradient(135deg, var(--ac) 50%, var(--dim) 50%) !important; color: var(--bg) !important; }
+.saglik-r-diger { background: var(--mute) !important; color: var(--fg) !important; }
+.saglik-tk-g.saglik-dis[class*="saglik-r-"] { opacity: .45; }
+
+.saglik-tk-alt { display: flex; align-items: center; margin-top: 6px; font-size: 11px; color: var(--dim); white-space: nowrap; }
+.saglik-lj { margin-right: 10px; }
+.saglik-lj b { font-weight: normal; color: var(--fg); margin-left: 4px; }
+.saglik-lj i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
+
+/* ---------- ağırlık ---------- */
+.saglik-ag { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.saglik-ag-ust { display: grid; grid-template-columns: repeat(3, 1fr); grid-gap: 8px; margin-bottom: 8px; }
+.saglik-ag-k { background: var(--panel); border-radius: var(--r); padding: 8px 12px; min-width: 0; }
+.saglik-ag-l, .saglik-ag-s { color: var(--dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.saglik-ag-v { font-size: 20px; margin: 1px 0; white-space: nowrap; }
+
+.saglik-ag-kart { background: var(--panel); border-radius: var(--r); padding: 8px 12px; display: flex; flex-direction: column;
+  flex: 1 1 auto; min-height: 0; }
+.saglik-ag-h { margin-bottom: 4px; }
+.saglik-ag-t { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.saglik-ag-a { color: var(--dim); font-size: 11px; }
+.saglik-ag-liste { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+/* masaüstü tarayıcıda kalın kaydırma çubuğu sağ sütunu kesmesin (telefonda çubuk zaten içeriğin üstünde) */
+.saglik-ag-liste::-webkit-scrollbar { width: 3px; }
+.saglik-ag-liste::-webkit-scrollbar-thumb { background: var(--line-hi); border-radius: 2px; }
+.saglik-ag-r { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.saglik-ag-r:last-child { border-bottom: 0; }
+.saglik-ag-rs { min-width: 0; margin-right: 8px; }
+.saglik-ag-ad { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.saglik-ag-kas { color: var(--dim); font-size: 11px; }
+.saglik-ag-rd { text-align: right; font-size: 13px; white-space: nowrap; }
+.saglik-ag-bos { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--dim); font-size: 13px; }
+.saglik-ag-bos .ic { width: 32px; height: 32px; margin-bottom: 6px; }
+.saglik-ag-dip { display: flex; justify-content: space-between; color: var(--dim); font-size: 11px; margin-top: 4px; white-space: nowrap; }
+.saglik-ag-kaslar { overflow: hidden; text-overflow: ellipsis; margin-right: 8px; }
+.saglik-uyari { color: var(--warn); }

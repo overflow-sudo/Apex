@@ -37,6 +37,7 @@ AYAR = settings("APEX", {
     "slayt_sn": 9,                                       # her slaytın ekranda kalma süresi
     "sistem_slayt": True,                                # slaytlarda sistem durumu da olsun
     "muzik_varken": True,                                # müzik çalarken de slayt (altta çalan şarkı); False = medya ekranına bırak
+    "sekmeler": ["modes"],                               # slayt sadece bu sekmeler açıkken başlar (ana ekran: Modlar); medya paneli açıkken başlamaz
     "rozet": True,                                       # odak adasında portföy rozeti
 })
 
@@ -259,7 +260,7 @@ def ekstra():
     d = _anlik()
     d["sistem"] = _sistem()
     d["ayar"] = {"slayt": AYAR["slayt"], "bosta_sn": AYAR["bosta_sn"], "slayt_sn": AYAR["slayt_sn"],
-                 "muzik_varken": AYAR["muzik_varken"]}
+                 "muzik_varken": AYAR["muzik_varken"], "sekmeler": AYAR["sekmeler"]}
     return d
 
 

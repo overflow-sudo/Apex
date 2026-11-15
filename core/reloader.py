@@ -41,6 +41,11 @@ def _compile_errors(paths):
     return errs
 
 
+def restart(changed):
+    """Kumandayı yeniden başlatır (core/guncelle: sadece .py olmayan dosyalar güncellendiyse)."""
+    _restart(changed)
+
+
 def _restart(changed):
     log("dosya değişti (%s), kumanda yeniden başlatılıyor" % ", ".join(changed[:4]))
     registry.stop()

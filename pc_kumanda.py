@@ -31,7 +31,7 @@ def _setup_log():
 _setup_log()
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
-from core import registry, reloader, server  # noqa: E402
+from core import guncelle, registry, reloader, server  # noqa: E402
 from core.system import MMT, SVV    # noqa: E402
 
 if __name__ == "__main__":
@@ -40,4 +40,5 @@ if __name__ == "__main__":
             print("EKSIK:", t)
     registry.load_modules()
     reloader.start()
+    guncelle.start()        # geliştirme kopyasındaki değişiklikler kendiliğinden gelir (Kur.bat gerekmez)
     server.serve()

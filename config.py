@@ -5,9 +5,9 @@ Adlar küçük/büyük harf duyarsız, "içinde geçiyor mu" diye aranır.
 
 PORT = 8765
 PIN = ""                # boş değilse arayüz bu PIN'i ister
-AUTO_GAMEPAD = True     # gamepad tuşuna basınca otomatik "tv" moduna geç
 POLL_SECONDS = 8        # arayüz kaç saniyede bir durumu yeniler
 AUTO_RELOAD = True      # .py dosyaları değişince kumanda kendini yeniden başlatsın
+AUTO_UPDATE = True      # çalışan kopya geliştirme kopyasındaki değişiklikleri kendisi alsın (core/guncelle.py; kaynak: kurulum/kaynak.txt)
 BATTERY_LOW = 15        # fare/klavye/kulaklık pili bu yüzdeye inince üst çubukta yanıp sönen uyarı
 LHM_URL = "http://127.0.0.1:8085/data.json"   # LibreHardwareMonitor web sunucusu (sıcaklıklar için)
 
@@ -17,10 +17,12 @@ LHM_URL = "http://127.0.0.1:8085/data.json"   # LibreHardwareMonitor web sunucus
 #   out / inp: varsayılan ses çıkışı / girişi (None = değiştirme). Voicemeeter'ın 8 sanal girişi "Voicemeeter In 1".."8"
 #   voicemeeter: mod uygulanınca Voicemeeter'a yüklenecek ayar dosyası (proje klasörüne göre; None = dokunma)
 #   icon     : web/app.js içindeki ICONS anahtarlarından biri
+MONITOR_HZ = {"EI242QR": 120}   # bu monitörler hep bu yenileme hızında kalsın (ad parçası: Hz); {} = kapalı
+
 PROFILES = {
     "tv": {
         "title": "Oyun",
-        "sub": "TV · gamepad",
+        "sub": "TV",
         "icon": "gamepad",
         "monitors": ["Smart M70F"],
         "primary": "Smart M70F",
@@ -59,6 +61,13 @@ PROFILES = {
 #   logo   : "steam:<appid>" ya da resim adresi; logo_white: True = koyu logoyu beyaza çevir
 #            (telefon logoyu doğrudan internetten yükler; listede olmayan Steam oyunlarının logosu otomatik bulunur)
 THEME_FX = False         # True = oyunun hareketli arka plan efekti de gelsin (sade tema: kapalı, sadece vurgu rengi değişir)
+
+# Sol raydaki sekme grupları: rayda grup başına tek ikon, grubun sekmeleri üst çubukta yan yana yazı olarak.
+# Burada adı geçmeyen sekmeler (Müzik, Harita, yeni eklentiler) rayda tek başına durur. Gruptaki sıra sekmelerin order'ına göre.
+TAB_GROUPS = [
+    {"id": "kontrol", "title": "Kontrol", "icon": "sliders", "tabs": ["modes", "screens", "sound", "theme"]},
+    {"id": "durum", "title": "Durum", "icon": "pulse", "tabs": ["system", "saglik", "apex"]},
+]
 
 # Klavye ışığı (Logitech G HUB / LIGHTSYNC): oyun açıkken tüm klavye "accent", "keys" tuşları "key_color"
 # (yoksa accent2, o da yoksa beyaz). Oyun kapanınca G HUB'daki kendi profilin geri gelir.

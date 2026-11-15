@@ -67,6 +67,7 @@
 
 .apex-slide { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; min-width: 0; opacity: 0; -webkit-transition: opacity .6s ease; transition: opacity .6s ease; }
 .apex-slide.apex-in { opacity: 1; }
+.apex-ss-notrack .apex-ss-track { visibility: hidden; }
 .apex-ss-label { color: var(--dim); font-size: 16px; }
 .apex-ss-big { font-size: 64px; font-weight: 300; letter-spacing: -1px; margin: 4px 0 18px; white-space: nowrap; }
 .apex-ss-row { display: flex; }

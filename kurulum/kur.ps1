@@ -75,6 +75,8 @@ try {
     icacls $Hedef /grant "*$($Users):(OI)(CI)M" /T /Q | Out-Null
     Tamam 'Users grubuna değiştirme izni verildi'
     Set-Content -Path (Join-Path $Hedef 'kurulum\python_yolu.txt') -Value $pyw -Encoding ASCII
+    # kendiliğinden güncelleme (core/guncelle.py): çalışan kopya bu klasördeki değişiklikleri kendisi alır
+    if ($Kaynak -ne $Hedef) { Set-Content -Path (Join-Path $Hedef 'kurulum\kaynak.txt') -Value $Kaynak -Encoding UTF8 }
 
     # ---------- 3) Zamanlanmış görev ----------
     Adim "Zamanlanmış görev: '$Gorev'"

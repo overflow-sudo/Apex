@@ -5,9 +5,10 @@ Emir'in Windows masaüstü bilgisayarını, masada yatay duran eski bir Android 
 
 **İki konum var, karıştırma:**
 - **Geliştirme kopyası:** `C:\Users\emir\Desktop\PC_Kumanda`. Claude oturumuna bağlı klasör bu; düzenlemeleri burada yap.
-- **Çalışan kopya:** `C:\PC_Kumanda`. `Kur.bat` geliştirme kopyasını buraya aktarır. Tüm kullanıcılar buradan
-  `pythonw` ile çalıştırır. Düzenlemeden sonra kullanıcıya **"Kur.bat'ı tekrar çalıştır"** de; bu, çalışan
-  örnekleri durdurur, dosyaları kopyalar ve yeniden başlatır.
+- **Çalışan kopya:** `C:\PC_Kumanda`. Tüm kullanıcılar buradan `pythonw` ile çalıştırır. Geliştirme kopyasındaki
+  değişiklikleri **kendisi alır** (`core/guncelle.py`, 2026-11-07): ~5 sn içinde kopyalar ve yeniden başlar, telefon sayfayı
+  yeniler. Kur.bat sadece ilk kurulum ve `kurulum/` (görev, güvenlik duvarı, port) değişince gerekir. Kaydettiğin her şey
+  hemen canlıya gider: yarım iş bırakma, sözdizimi hatası olan .py ile kumanda yeniden başlamaz (log'a yazar).
 
 **Kurallar**
 - Sadece Python standart kütüphanesi kullanılır, pip paketi yok. Python 3.8+ ile uyumlu kalmalı.
@@ -18,7 +19,7 @@ Emir'in Windows masaüstü bilgisayarını, masada yatay duran eski bir Android 
   alanları gibi yeni şeyler kullanma. CSS'te flex `gap` yerine margin ya da grid-gap kullan.
 - Arayüz metinleri Türkçe. Büyük harfe çevirmeyi CSS `text-transform` ile yap (`<html lang="tr">`
   sayesinde İ/I doğru çıkar). Python'da `.upper()` kullanma, "MÜZIK" gibi yanlış sonuç verir.
-- Varsayılan tema sade koyu tema (Tesla ekranı gibi, 2026-10-31): düz koyu zemin (`#0b0b0c`), kenarlıksız yuvarlak
+- Varsayılan tema sade koyu tema (Tesla ekranı gibi, 2026-10-31): düz siyah zemin (`#000000`, 2026-11-14), kenarlıksız yuvarlak
   kartlar, normal yazı (büyük harf ve mono yok), ray sadece ikon, bol boşluk. Köşe braketi, tarama çizgisi, kart numarası
   ekleme. Aktif öğe vurgu rengiyle dolar. Oyun açıkken sadece vurgu rengi değişir, zemin koyu kalır; hareketli efektler
   (`THEME_FX`) ve duvar kağıdı (`WALLPAPER`) varsayılan kapalı (`notlar/tema.md`, `notlar/arayuz.md`).
@@ -30,7 +31,7 @@ Emir'in Windows masaüstü bilgisayarını, masada yatay duran eski bir Android 
 
 ```
 pc_kumanda.py        giriş noktası: modülleri yükler, sunucuyu başlatır
-config.py            PORT, PIN, POLL_SECONDS, AUTO_GAMEPAD, PROFILES
+config.py            PORT, PIN, POLL_SECONDS, PROFILES
 core/
   system.py          run(), read_csv(), norm()/match(), @cached(ttl), invalidate(), araç yolları
   state.py           lock (RLock) + mode
@@ -43,12 +44,13 @@ core/
   reloader.py        .py değişince kendini yeniden başlatır
   server.py          HTTP: GET / ve web dosyaları, GET /api/ui, POST /api/action
 modules/             her .py dosyası bir özellik. _ ile başlayanlar yüklenmez
-  modes.py           Modlar sekmesi + gamepad izleyici
+  modes.py           Modlar sekmesi
   wizard.py          modları bu PC'nin aygıtlarına göre ayarlama sihirbazı (Modlar sekmesinde açılır)
   screens.py         Ekran sekmesi
   sound.py           Ses sekmesi (çıkış/giriş listeleri) + üst çubuktaki durum etiketleri
   power.py           PC'yi kapat / yeniden başlat / uyku (power.* eylemleri)
   hotkeys.py         PC klavyesinden telefonun sekmesini değiştirme (Ctrl+Alt+Shift + 1-9 / ok tuşları)
+  dock.py            PC ekranının sağ kenarında sekme paneli: fare kenara gelince açılır, seçilen sekme telefonda açılır
   battery.py         Sistem sekmesinin altında fare/klavye/kulaklık pil kartları + üst çubukta kritik pil uyarısı
   _ornek.py          yeni modül için şablon
 eklentiler/          kendi arayüzü olan büyük özellikler (rehber: eklentiler/EKLENTI_REHBERI.md)
@@ -61,7 +63,8 @@ core/winstats.py     ctypes: GlobalMemoryStatusEx, GetTickCount64, PDH sayaçlar
 core/hid.py          ctypes HID: find(vid, pid, usage_page) → Device.write/read (zaman aşımlı)
 core/ghub.py         G HUB yerel websocket (127.0.0.1:9010) istemcisi, batteries()
 core/hwmon.py        LibreHardwareMonitor web sunucusundan (127.0.0.1:8085/data.json) CPU/GPU sıcaklığı
-Kur.bat              kur/güncelle: yönetici olarak kurulum/kur.ps1'i çalıştırır, sonra bu oturum için başlatır
+Kur.bat              ilk kurulum: yönetici olarak kurulum/kur.ps1'i çalıştırır, sonra bu oturum için başlatır
+core/guncelle.py     kendiliğinden güncelleme: geliştirme kopyasını izler, değişeni çalışan kopyaya alır
 Kaldir.bat           görevi + güvenlik duvarı kuralını kaldırır (kurulum/kaldir.ps1)
 kurulum/kur.ps1      Python kontrolü, C:\PC_Kumanda'ya robocopy, Users izni, zamanlanmış görev, güvenlik duvarı
 yerel/bu_pc.json     SADECE çalışan kopyada: bu PC'nin mod aygıt seçimleri + DISPLAYn -> ekran adı (core/local.py)
@@ -78,7 +81,8 @@ oyun paneli…) olan ya da ayrı bir oturumda geliştirilecek özellik → `ekle
 
 1. `modules/_ornek.py` dosyasını `modules/<ad>.py` olarak kopyala.
 2. Yeni sekme açmadan mevcut bir sekmeye bölüm eklemek için `@section("sekme_id", order)` kullan.
-   Ray dikeyde en fazla 5 sekme alıyor (360 px), 6. sekme taşar.
+   Ray dikeyde en fazla 5 öğe alıyor (360 px). Yeni sekmeyi `config.TAB_GROUPS`'taki bir gruba yaz (Kontrol / Durum),
+   yoksa rayda tek başına yer kaplar (`notlar/arayuz.md`).
 2b. `@tab(id, başlık, icon, order, poll=None)` ile bir `view()` yaz. Bu fonksiyon section listesi döndürür.
    `poll=2` verilirse o sekme açıkken arayüz 2 saniyede bir yenilenir. Yavaş ölçümleri `view()` içinde
    yapma: `@on_start` ile bir iş parçacığında ölç, `view()` sadece son değeri okusun (system.py'deki gibi).
@@ -101,6 +105,7 @@ oyun paneli…) olan ya da ayrı bir oturumda geliştirilecek özellik → `ekle
 { "type": "text",    "title": "?", "text": "..." }
 { "type": "hero",    "fill": true, "mode": "Masaüstü modu" }  // ana kart: focus listesinin başı büyük, boşta saat + tarih
 // tiles + "layout": "stack" = tek sütun geniş düğmeler; herhangi bir section + "side": true = öncekinin sağına yerleşir
+// herhangi bir section + "page": n = sekme kaydırılabilir sayfalara bölünür (yeni sekme açmak yerine; notlar/arayuz.md)
 ```
 Art arda gelen `list` section'ları yan yana sütunlara yerleşir. 4'ten fazla kart olursa küçük kart
 düzenine geçilir. Mevcut ikonlar: bolt, gamepad, desktop, music, monitor, volume, headphones,
@@ -120,7 +125,7 @@ Kart öğesine `"img": url` (ve `"img_white": true`) verilirse ikon yerine resim
   **Yeni eklenti yazarken ya da bir eklentide çalışırken önce `eklentiler/EKLENTI_REHBERI.md`'yi oku.** Şablon: `eklentiler/_ornek/`.
 - Klasör adı `_` ile başlarsa eklenti kapalı. Bozuk bir eklenti (Python hatası, JS hatası) sadece kendini bozar; log'da
   "EKLENTİ HATASI", arayüzde "Bu bölüm çizilemedi". Aynı sekme kimliği iki kez kaydedilirse ikincisi yok sayılır ("UYARI").
-- Kur.bat kaynaktan kaldırılan eklenti klasörlerini ve `modules/*.py` dosyalarını çalışan kopyadan siler (iki kez yüklenmesin diye).
+- Kur.bat ve `core/guncelle.py` kaynaktan kaldırılan eklenti klasörlerini ve `modules/*.py` dosyalarını çalışan kopyadan siler (iki kez yüklenmesin diye).
 - **Minecraft haritası** (`eklentiler/minecraft/`): ayrıntılar `eklentiler/minecraft/NOTLAR.md`. Kısaca: Fabric köprü modu
   konumu 10 Hz gönderir, cubiomes DLL karoları çizer, Harita sekmesi sadece oyun açıkken görünür.
 - **Apple Music** (`eklentiler/applemusic/`): Müzik sekmesi, Emir'in EAMusic istemcisini (`C:\Users\emir\Desktop\EAMusic`)
@@ -148,6 +153,9 @@ Kart öğesine `"img": url` (ve `"img_white": true`) verilirse ikon yerine resim
   boşaltır, sonraki çağrı taze değeri bekler. Açılışta `modes.warm_cache()` önbelleği doldurur.
   **Bunu geri alma:** eskiden Modlar sekmesi iki aracı arka arkaya bekliyordu, oyun sırasında 5 sn'yi
   geçip telefonu "kapalı" ekranına düşürüyordu (2026-10-25 hatası).
+  Aynı anda tek okuma (`_inflight`): okuma sürerken eski değer döner, yoksa istekler süren okumayı bekler; araç takılırsa
+  `read_csv` hata verir ve iyi değer silinmez. Eskiden takılan SoundVolumeView'ı her istek ayrıca açıyordu, `/api/ui`
+  230 sn'ye çıktı (2026-11-04 hatası).
 - `/api/ui` 1,5 sn'yi geçerse log'a "yavaş /api/ui" yazılır. Log satırları `core.system.log()` ile zaman damgalı.
 - Telefonun vazgeçtiği istekler BrokenPipe/ConnectionAborted verir. Bunlar susturuluyor (`Server.handle_error`).
 - **Arka plan programları:** Uygulama açacak bir eylemde `subprocess.Popen` kullan. `run()` beklediği
