@@ -11,6 +11,10 @@ APEX'in yerel API'siyle konuşur (yalnızca 127.0.0.1):
 Veri arka plandaki iş parçacığında çekilir; view() ve @extra sadece son anlık görüntüyü okur.
 Portföy kişisel veri olduğu için PIN korumalı /api/ui (@extra) üzerinden gider, @route kullanılmaz.
 
+Kaynak (2026-12-05, APEX Control Center): Finance artık Ubuntu sunucusunda çalışıyor. Varsayılan "kaynak": "merkez":
+portföy özeti merkezden (eklentiler/merkez ajanı, salt okunur, Finance API'sinden üretilmiş) gelir ve bu PC'de Finance için
+Node süreci BAŞLATILMAZ (otomatik_ac varsayılanı False). Eski davranış: APEX = {"kaynak": "yerel", "otomatik_ac": True}.
+
 Ayar (config.py'de isteğe bağlı):  APEX = {"url": "http://127.0.0.1:8787", "bosta_sn": 120, ...}
 Ayrıntılar: eklentiler/apex/NOTLAR.md
 """
@@ -27,9 +31,10 @@ from core.procs import IS_WIN
 from modules import system as sistem    # Sistem sekmesinin 2 sn'lik ölçümü (aynı modül, yeniden yüklenmez)
 
 AYAR = settings("APEX", {
-    "url": "http://127.0.0.1:8787",                     # APEX sunucusu
-    "klasor": r"C:\Users\emir\Desktop\EABorsa",         # APEX kapalıysa burada node server/index.ts çalıştırılır
-    "otomatik_ac": True,                                 # APEX hep açık kalsın: kapanırsa 30 sn içinde arka planda yeniden başlatılır
+    "kaynak": "merkez",                                  # "merkez" = Control Center'dan (Finance sunucuda) | "yerel" = url'den
+    "url": "http://127.0.0.1:8787",                     # APEX sunucusu ("yerel" kaynakta)
+    "klasor": r"C:\Users\emir\Desktop\EABorsa",         # APEX kapalıysa burada node server/index.ts çalıştırılır ("yerel" + otomatik_ac)
+    "otomatik_ac": False,                                # True: APEX hep açık kalsın (sadece "yerel" kaynakta; Finance sunucuya taşındı)
     "otomatik_bekle": 25,                                # açılışta masaüstü otursun diye bekleme (sn)
     "yenile": 60,                                        # özet yenileme aralığı (sn)
     "gecmis_yenile": 900,                                # performans geçmişi yenileme aralığı (sn)
@@ -140,7 +145,27 @@ def _portfoy(p):
     }
 
 
+def _merkezden():
+    """Control Center ajanının aldığı son Finance özeti (eklentiler/merkez → merkez/agent/shared.py)."""
+    try:
+        from merkez.agent import shared
+    except ImportError:
+        return {"ok": False, "hata": "Merkez ajanı yüklü değil", "ts": time.time(), "portfoyler": []}
+    with shared.lock:
+        f = dict(shared.finance)
+    d = f.get("data")
+    if not isinstance(d, dict) or not d.get("portfoyler"):
+        return {"ok": False, "hata": "Merkezden portföy özeti bekleniyor", "ts": time.time(), "portfoyler": []}
+    out = json.loads(json.dumps(d))
+    out["ok"] = True
+    out["hata"] = "Özet eski (merkez Finance'e ulaşamıyor)" if f.get("stale") else ""
+    out["ts"] = f.get("generated_at") or f.get("received") or time.time()
+    return out
+
+
 def _yokla():
+    if AYAR["kaynak"] == "merkez":
+        return _merkezden()
     kod, d = _istek("/api/portfolios")
     if kod is None:
         return {"ok": False, "hata": "APEX kapalı", "kapali": True, "ts": time.time(), "portfoyler": []}
@@ -172,7 +197,7 @@ def _dongu():
             else:
                 _veri.clear()
                 _veri.update(yeni)
-        time.sleep(AYAR["yenile"] if yeni["ok"] else 15)
+        time.sleep(15 if AYAR["kaynak"] == "merkez" else (AYAR["yenile"] if yeni["ok"] else 15))
 
 
 def _node():
@@ -199,6 +224,8 @@ def _port_acik():
 
 def _baslat():
     """APEX sunucusunu konsol penceresi açmadan başlatır (zaten açıksa dokunmaz)."""
+    if AYAR["kaynak"] == "merkez":
+        return "sunucuda çalışıyor"          # Finance Ubuntu'da: bu PC'de ikinci bir Node süreci başlatılmaz
     if _istek("/api/health", timeout=2)[0] == 200 or _port_acik():
         return "zaten açık"
     if time.time() - _ac_ts[0] < 20:
@@ -237,7 +264,7 @@ def _bekci():
 def basla():
     threading.Thread(target=_dongu, name="apex", daemon=True).start()
     # klasöre erişilemiyorsa (başka Windows kullanıcısı) başlatma denenmez
-    if AYAR["otomatik_ac"] and os.path.isfile(os.path.join(AYAR["klasor"], "server", "index.ts")):
+    if AYAR["kaynak"] != "merkez" and AYAR["otomatik_ac"] and os.path.isfile(os.path.join(AYAR["klasor"], "server", "index.ts")):
         threading.Thread(target=_bekci, name="apex-ac", daemon=True).start()
 
 

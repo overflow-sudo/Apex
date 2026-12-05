@@ -1,0 +1,10 @@
+[Unit]
+Description=APEX Control Center - Finance özeti her 2 dakikada
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=2min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target
