@@ -105,11 +105,12 @@ class WindowsAdapter:
         except Exception as e:
             out["media"], errors["media"] = None, _short(e)
         try:
+            import config
             from modules import games
             t = games.current()
             out["theme"] = {"id": (t or {}).get("id"), "name": (t or {}).get("short") or (t or {}).get("name"),
                             "accent": (t or {}).get("accent"),
-                            "choices": [{"id": k, "title": v.get("short") or v["name"]} for k, v in __import__("config").GAME_THEMES.items()
+                            "choices": [{"id": k, "title": v.get("short") or v["name"]} for k, v in config.GAME_THEMES.items()
                                         if v.get("preview") is not False]}
         except Exception as e:
             errors["theme"] = _short(e)
