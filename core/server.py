@@ -1,5 +1,5 @@
 """HTTP sunucusu: web/ klasörünü ve /api uçlarını sunar."""
-import json, mimetypes, os, socket, time, traceback
+import hmac, ipaddress, json, mimetypes, os, socket, time, traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 import config
@@ -64,7 +64,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send(code, json.dumps(obj, ensure_ascii=False))
 
     def authed(self):
-        return not config.PIN or self.headers.get("X-Pin") == config.PIN
+        if not config.PIN:
+            return True
+        return hmac.compare_digest((self.headers.get("X-Pin") or "").encode("utf-8"), str(config.PIN).encode("utf-8"))
+
+    def host_ok(self):
+        """DNS rebinding koruması (2026-12-05): Host başlığı IP, localhost, bu PC'nin adı ya da config.EK_HOSTLAR olmalı.
+        Telefon kumandayı http://PC_IP:8765 ile açtığı için etkilenmez."""
+        return _host_ok(self.headers.get("Host") or "")
 
     def sse(self, path):
         """Server-Sent Events: bağlantı açık kalır, her olay 'data: ...' satırı olarak gönderilir."""
@@ -105,6 +112,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, f.read(), TYPES.get(ext) or mimetypes.guess_type(name)[0] or "application/octet-stream")
 
     def do_GET(self):
+        if not self.host_ok():
+            return self.send(403, "Host reddedildi", "text/plain")
         path = self.path.split("?")[0]
         if path == "/":
             return self.static("index.html")
@@ -141,6 +150,8 @@ class Handler(BaseHTTPRequestHandler):
         self.json(404, {})
 
     def do_POST(self):
+        if not self.host_ok():
+            return self.json(403, {})
         path = self.path.split("?")[0]
         if path in registry.POSTS:
             # bilgisayardaki programlar (örn. Minecraft modu) için: sadece yerel bağlantı
@@ -157,6 +168,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(401, {})
         if self.path != "/api/action":
             return self.json(404, {})
+        # CSRF koruması (2026-12-05): başka bir sitenin text/plain ya da form POST'u CORS ön kontrolü olmadan gelebiliyordu.
+        # web/app.js her zaman application/json gönderir; tarayıcı başka siteden bu türü ön kontrolsüz gönderemez.
+        if (self.headers.get("Content-Type") or "").split(";")[0].strip().lower() != "application/json":
+            return self.json(415, {"ok": False, "error": "Content-Type application/json olmalı"})
         try:
             n = int(self.headers.get("Content-Length") or 0)
             d = json.loads(self.rfile.read(n) or b"{}")
@@ -165,6 +180,33 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             traceback.print_exc()
             self.json(200, {"ok": False, "error": str(e)})
+
+
+def _host_ok(host):
+    host = host.strip().lower()
+    if not host:
+        return False
+    name = host[1:host.find("]")] if host.startswith("[") and "]" in host else host.rsplit(":", 1)[0]
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        pass
+    pc = socket.gethostname().lower()
+    izinli = {"localhost", pc, pc + ".local", pc + ".lan"} | set(h.lower() for h in getattr(config, "EK_HOSTLAR", []))
+    return name in izinli
+
+
+def _bind():
+    """Yerel telefon arayüzü ağa açık mı? Merkez kurulumunda kapatıldıysa (yerel/bu_pc.json → merkez.yerel_arayuz
+    = False) sadece bu PC'den (127.0.0.1) açılır. Varsayılan: eskisi gibi bütün ağ arayüzleri."""
+    try:
+        from core import local
+        if (local.get("merkez") or {}).get("yerel_arayuz") is False:
+            return "127.0.0.1"
+    except Exception:
+        pass
+    return getattr(config, "BIND", "0.0.0.0")
 
 
 def local_ip():
@@ -258,7 +300,7 @@ def serve():
             time.sleep(2)
             continue
         try:
-            httpd = Server(("0.0.0.0", config.PORT), Handler)
+            httpd = Server((_bind(), config.PORT), Handler)
         except OSError as e:
             # yeniden başlatmada eski süreç ya da az önce arka plana geçen oturumun kumandası portu henüz bırakmadı
             if bekliyor != "port":
