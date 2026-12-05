@@ -7,14 +7,17 @@
     user: null, csrf: null, setup: false, version: "",
     devices: [], dev: null, catalog: null, finance: null, quick: [], profiles: [],
     view: "overview", cmds: {}, hist: {}, histRange: 60, offset: 0,
-    pairing: null, editQuick: false, activity: null, settings: null, modal: null, displayUntil: 0, profileForm: null
+    pairing: null, editQuick: false, activity: null, settings: null, modal: null, displayUntil: 0, profileForm: null,
+    press: {}, cmdKey: {}, palette: null, hideMoney: false, histLoading: false, chartHover: false
   };
+  try { S.hideMoney = window.localStorage.getItem("acc_hide_money") === "1"; } catch (x) { }
+  // [kimlik, başlık, ikon, kısa ad (dar ekran)]. Eski görünüm adları (ses, ekranlar, medya, uygulamalar) Kontrol'e gider.
   var VIEWS = [
-    ["overview", "Genel Bakış", "bolt"], ["devices", "Cihazlar", "desktop"], ["audio", "Ses", "volume"],
-    ["displays", "Ekranlar", "monitor"], ["performance", "Performans", "chip"], ["media", "Medya", "music"],
-    ["profiles", "Profiller", "tune"], ["apps", "Uygulamalar", "layers"], ["integrations", "Entegrasyonlar", "link"],
-    ["activity", "Etkinlik", "list"], ["settings", "Ayarlar", "sliders"]
+    ["overview", "Genel Bakış", "bolt", "Özet"], ["control", "Kontrol", "volume", "Kontrol"], ["performance", "Performans", "chip", "Perf."],
+    ["profiles", "Profiller", "tune", "Profil"], ["integrations", "Entegrasyonlar", "link", "Entegr."],
+    ["devices", "Cihazlar", "desktop", "Cihaz"], ["activity", "Etkinlik", "list", "Kayıt"], ["settings", "Ayarlar", "sliders", "Ayar"]
   ];
+  var ALIAS = { audio: "control", displays: "control", media: "control", apps: "control" };
   var ICONS = {
     bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
     gamepad: '<path d="M7 7h10a5 5 0 0 1 5 5v1.5a3.5 3.5 0 0 1-6.3 2.1L14.5 14h-5l-1.2 1.6A3.5 3.5 0 0 1 2 13.5V12a5 5 0 0 1 5-5z"/><path d="M7.5 9.5v4M5.5 11.5h4"/>',
@@ -48,7 +51,10 @@
     keyboard: '<rect x="2" y="6" width="20" height="12" rx="1"/><path d="M8.5 14.5h7"/>',
     wake: '<path d="M12 2v6"/><path d="M5 9a8 8 0 1 0 14 0"/><path d="M12 13l3 3"/>',
     up: '<path d="M6 15l6-6 6 6"/>', down: '<path d="M6 9l6 6 6-6"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
-    finance: '<path d="M3 17l5-5 4 4 8-8"/><path d="M15 8h5v5"/>'
+    finance: '<path d="M3 17l5-5 4 4 8-8"/><path d="M15 8h5v5"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7c1.6 0 3-.4 4.3-1"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'
   };
 
   // ================= yardımcılar =================
@@ -82,6 +88,7 @@
   function clock(ts) { return new Date(ts * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
   function money(v, para) {
     if (!isNum(v)) return "—";
+    if (S.hideMoney) return "•••••";
     var s = Math.round(Math.abs(v)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
     return (v < 0 ? "-" : "") + (para === "TRY" || !para ? "₺" + s : s + " " + para);
   }
@@ -150,8 +157,21 @@
     S.cmds[c.id] = c;
     if (c.status === "completed" && c.result && c.result.needs_confirm) S.displayUntil = now() + (c.result.revert_in || 20);
     if ((c.name === "display.confirm" || c.name === "display.revert" || c.name === "display.all") && c.status === "completed") S.displayUntil = 0;
+    var key = S.cmdKey[c.id];
+    if (key && ["completed", "failed", "timeout", "rejected"].indexOf(c.status) >= 0) {
+      S.press[key] = { st: c.status === "completed" ? "done" : "fail", at: now() };
+      delete S.cmdKey[c.id];
+      setTimeout(schedule, 1700);
+    }
     toasts();
     schedule();
+  }
+  function pkey(name, params) { return name + "|" + JSON.stringify(params || {}); }
+  function pcls(name, params) {
+    var p = S.press[pkey(name, params)];
+    if (p && p.st === "busy" && now() - p.at < 60) return " busy";
+    if (p && p.st !== "busy" && now() - p.at < 1.6) return p.st === "done" ? " done" : " fail";
+    return busy(name) ? " busy" : "";
   }
   function busy(name) {
     for (var id in S.cmds) { var c = S.cmds[id]; if (c.name === name && c.device_id === S.dev && ["pending", "sent", "acknowledged", "running"].indexOf(c.status) >= 0) return true; }
@@ -166,9 +186,20 @@
     }
     var d = dev();
     if (!d) return;
+    var key = pkey(name, params);
+    S.press[key] = { st: "busy", at: now() };
+    renderMain();
     api("POST", "/api/devices/" + d.id + "/commands", { name: name, params: params || {}, confirm: !!confirmed }).then(function (r) {
-      if (r.command) onCommand(r.command);
-      else toast(r.error || "Komut gönderilemedi", "failed");
+      if (r.command) {
+        if (["completed", "failed", "timeout", "rejected"].indexOf(r.command.status) < 0) S.cmdKey[r.command.id] = key;
+        else S.press[key] = { st: r.command.status === "completed" ? "done" : "fail", at: now() };
+        onCommand(r.command);
+      } else {
+        S.press[key] = { st: "fail", at: now() };
+        toast(r.error || "Komut gönderilemedi", "failed");
+        schedule();
+      }
+      if (r.command && r.command.status === "rejected") toast(r.command.error || r.error || "Komut reddedildi", "failed");
     });
   }
   function confirmText(name) {
@@ -210,7 +241,7 @@
   function schedule() { if (!timer) timer = setTimeout(function () { timer = null; renderMain(); }, 200); }
   function holding() {
     var a = document.activeElement;
-    return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== "range" || S.dragging;
+    return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== "range" || S.dragging || (S.chartHover && now() - S.chartHoverAt < 4);
   }
   function post(root) {
     var els = root.querySelectorAll("[data-w]"), i;
@@ -222,16 +253,18 @@
   function render() {
     var app = $("app");
     if (!S.user) { app.innerHTML = S.setup ? setupView() : loginView(); return; }
-    var nav = VIEWS.map(function (v) {
-      return '<button class="nav' + (S.view === v[0] ? " on" : "") + '" data-view="' + v[0] + '">' + icon(v[2]) + "<span>" + esc(v[1]) + "</span></button>";
+    var nav = VIEWS.map(function (v, i) {
+      return (i === 5 ? '<div class="navsep">Yönetim</div>' : "") + '<button class="nav' + (S.view === v[0] ? " on" : "") + '" data-view="' + v[0] + '" title="' + esc(v[1]) + '">' +
+        icon(v[2]) + '<span class="l">' + esc(v[1]) + '</span><span class="s">' + esc(v[3]) + "</span></button>";
     }).join("");
-    app.innerHTML = '<div class="shell"><nav class="rail"><div class="brand">APEX</div>' + nav + '</nav><div class="main">' +
-      '<div class="top" id="top"></div><div class="content" id="content"></div></div></div>';
+    app.innerHTML = '<div class="shell"><nav class="rail"><div class="brand"><b>APEX</b><span>Control Center</span></div>' + nav +
+      '<div class="railfoot tiny mute">v' + esc(S.version) + '</div></nav><div class="main"><div class="top" id="top"></div><div class="content" id="content"></div></div></div>';
     renderMain();
   }
   function renderMain() {
     if (!S.user || !$("content")) return;
     if (holding()) { schedule(); return; }
+    CH = {}; chN = 0;
     $("top").innerHTML = topBar();
     var c = $("content"), y = c.scrollTop, fn = VIEW_FN[S.view] || overview;
     c.innerHTML = displayBar() + fn();
@@ -239,13 +272,16 @@
     post(c);
   }
   function topBar() {
-    var v = VIEWS.filter(function (x) { return x[0] === S.view; })[0] || VIEWS[0], d = dev(), sel = "";
+    var v = VIEWS.filter(function (x) { return x[0] === S.view; })[0] || VIEWS[0], d = dev(), sel = "", t = tel();
     if (S.devices.length > 1) {
       sel = '<select id="devsel">' + S.devices.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === S.dev ? " selected" : "") + ">" + esc(x.name) + (x.mock ? " (mock)" : "") + "</option>"; }).join("") + "</select>";
     }
-    var pill = !d ? '<span class="pill">Cihaz yok</span>' : d.online ? '<span class="pill ok"><span class="dot ok"></span>' + esc(d.name) + " · çevrimiçi</span>"
-      : '<span class="pill bad"><span class="dot bad"></span>' + esc(d.name) + " · çevrimdışı</span>";
-    return "<h1>" + esc(v[1]) + '</h1><span class="sp"></span>' + sel + pill;
+    var pill = !d ? '<span class="pill">Cihaz yok</span>' : d.online ? '<span class="pill ok"><span class="dot"></span>' + esc(d.name) + "</span>"
+      : '<span class="pill bad"><span class="dot"></span>' + esc(d.name) + " · çevrimdışı</span>";
+    var upd = d && d.online && t ? '<span class="tiny mute upd">güncellendi ' + esc(clock(t.ts)) + "</span>" : "";
+    return "<h1>" + esc(v[1]) + '</h1><span class="sp"></span>' + upd +
+      '<button class="btn sm ghost palbtn" data-act="palette" title="Komut ara (Ctrl+K)">' + icon("search") + '<span>Ara</span><kbd>Ctrl K</kbd></button>' +
+      '<button class="btn sm ghost" data-act="hide-money" title="' + (S.hideMoney ? "Tutarları göster" : "Tutarları gizle") + '">' + icon(S.hideMoney ? "eyeoff" : "eye") + "</button>" + sel + pill;
   }
   function displayBar() {
     var p = st().display_pending, left = Math.round(S.displayUntil - now());
@@ -265,8 +301,8 @@
     return out;
   }
   function cmdBtn(name, params, title, ic, cls, on) {
-    var ok = supports(name), b = busy(name);
-    return '<button class="btn ' + (cls || "") + (on ? " on" : "") + (b ? " busy" : "") + '" data-cmd="' + esc(name) + "\" data-params='" +
+    var ok = supports(name);
+    return '<button class="btn ' + (cls || "") + (on ? " on" : "") + pcls(name, params) + '" data-cmd="' + esc(name) + "\" data-params='" +
       esc(JSON.stringify(params || {})) + "'" + (ok ? "" : " disabled title=\"" + esc(unsupportedWhy(name)) + "\"") + ">" + (ic ? icon(ic) : "") + esc(title) + "</button>";
   }
   function unsupportedWhy(name) {
@@ -290,37 +326,53 @@
   }
 
   // ---------- metrikler ----------
-  function metric(label, value, unit, pctv, sub, hot, reason) {
+  function metric(label, value, unit, pctv, sub, hot, reason, spark) {
     var v = isNum(value) ? '<div class="big">' + esc(value % 1 ? dec(value, 1) : value) + "<small>" + esc(unit || "") + "</small></div>"
       : '<div class="big">—</div>' + (reason ? na(reason) : "");
-    return '<div class="metric' + (hot ? " hot" : "") + '"><div class="lbl">' + esc(label) + "</div>" + v +
-      (isNum(pctv) ? '<div class="bar"><i data-w="' + pctv + '"></i></div>' : "") + (sub ? '<div class="sub">' + esc(sub) + "</div>" : "") + "</div>";
+    return '<div class="metric' + (hot ? " hot" : "") + (spark ? " has-spark" : "") + '"><div class="lbl">' + esc(label) + "</div>" + v +
+      (spark || (isNum(pctv) ? '<div class="bar"><i data-w="' + pctv + '"></i></div>' : "")) + (sub ? '<div class="sub">' + esc(sub) + "</div>" : "") + "</div>";
   }
-  function metricsBlock(full) {
+  function spark(key, max) {
+    var h = S.hist[S.dev];
+    if (!h || !h.points.length) return "";
+    var t1 = now() - S.offset, t0 = t1 - 15 * 60, w = 100, ht = 26;
+    var pts = h.points.filter(function (p) { return p.ts >= t0 && isNum(p[key]); });
+    if (pts.length < 2) return "";
+    t0 = Math.max(t0, pts[0].ts);                     // az veri varken bütün genişliği kullan
+    if (t1 - t0 < 30) return "";
+    if (!max) { max = 1; pts.forEach(function (p) { if (p[key] > max) max = p[key]; }); }
+    var line = pts.map(function (p) { return ((p.ts - t0) / (t1 - t0) * w).toFixed(1) + "," + (ht - Math.min(1, p[key] / max) * (ht - 2) - 1).toFixed(1); }).join(" ");
+    return '<svg class="spark" viewBox="0 0 ' + w + " " + ht + '" preserveAspectRatio="none"><polyline points="' + line + '"/></svg>';
+  }
+  function metricsBlock(full, withSpark) {
     var t = tel();
     if (!t) return '<div class="card dim">Telemetri yok. Cihaz bağlandığında burada canlı değerler görünür.</div>';
     var s = t.sample || {}, u = t.unavailable || {}, cpu = s.cpu || {}, gpu = s.gpu || {}, ram = s.ram || {};
     var ramPct = isNum(ram.used) && ram.total ? ram.used * 100 / ram.total : null;
     var vPct = isNum(gpu.vram_used) && gpu.vram_total ? gpu.vram_used * 100 / gpu.vram_total : null;
-    var out = metric("CPU", r1(cpu.util), "%", cpu.util, cpu.name, cpu.util >= 90, u["cpu.util"]) +
-      metric("GPU", r1(gpu.util), "%", gpu.util, gpu.name, gpu.util >= 95, u["gpu.util"]) +
+    var sp = function (k, m) { return withSpark ? spark(k, m) : ""; };
+    var out = metric("CPU", r1(cpu.util), "%", cpu.util, cpu.name, cpu.util >= 90, u["cpu.util"], sp("cpu", 100)) +
+      metric("GPU", r1(gpu.util), "%", gpu.util, gpu.name, gpu.util >= 95, u["gpu.util"], sp("gpu", 100)) +
       metric("RAM", isNum(ram.used) ? +(ram.used / 1073741824).toFixed(1) : null, isNum(ram.total) ? "/ " + Math.round(ram.total / 1073741824) + " GB" : "GB", ramPct,
-        isNum(ramPct) ? "%" + Math.round(ramPct) + " dolu" : "", ramPct >= 90, u.ram) +
+        isNum(ramPct) ? "%" + Math.round(ramPct) + " dolu" : "", ramPct >= 90, u.ram, sp("ram", 100)) +
       metric("VRAM", isNum(gpu.vram_used) ? +(gpu.vram_used / 1073741824).toFixed(1) : null, isNum(gpu.vram_total) ? "/ " + Math.round(gpu.vram_total / 1073741824) + " GB" : "GB", vPct,
-        isNum(vPct) ? "%" + Math.round(vPct) + " dolu" : "", vPct >= 95, u["gpu.vram"]) +
-      metric("CPU sıcaklığı", r0(cpu.temp), "°C", cpu.temp, "", cpu.temp >= 85, u["cpu.temp"]) +
-      metric("GPU sıcaklığı", r0(gpu.temp), "°C", gpu.temp, "", gpu.temp >= 85, u["gpu.temp"]);
+        isNum(vPct) ? "%" + Math.round(vPct) + " dolu" : "", vPct >= 95, u["gpu.vram"], sp("vram", 100)) +
+      metric("CPU sıcaklığı", r0(cpu.temp), "°C", cpu.temp, "", cpu.temp >= 85, u["cpu.temp"], sp("cpu_t", 100)) +
+      metric("GPU sıcaklığı", r0(gpu.temp), "°C", gpu.temp, "", gpu.temp >= 85, u["gpu.temp"], sp("gpu_t", 100));
+    var missing = [];
     if (full) {
-      out += metric("CPU frekansı", r0(cpu.freq_mhz), "MHz", null, "", false, u["cpu.freq_mhz"]) +
-        metric("GPU frekansı", r0(gpu.freq_mhz), "MHz", null, "", false, u["gpu.freq_mhz"]) +
-        rate("Disk okuma", (s.disk_io || {}).read_bps, u.disk_io) + rate("Disk yazma", (s.disk_io || {}).write_bps, u.disk_io) +
-        rate("İndirme", (s.net || {}).rx_bps, u.net) + rate("Yükleme", (s.net || {}).tx_bps, u.net) +
-        metric("Açık kalma", null, "", null, "", false).replace('<div class="big">—</div>', '<div class="big">' + esc(fmtDur(s.uptime)) + "</div>");
-      var pw = s.power || {};
-      out += metric("CPU gücü", r0(pw.cpu_w), "W", null, "", false, isNum(pw.cpu_w) ? null : u.power || "unsupported") +
-        metric("GPU gücü", r0(pw.gpu_w), "W", null, "", false, isNum(pw.gpu_w) ? null : u.power || "unsupported");
+      var pw = s.power || {}, io = s.disk_io || {}, nt = s.net || {};
+      [["Disk okuma", io.read_bps], ["Disk yazma", io.write_bps], ["İndirme", nt.rx_bps], ["Yükleme", nt.tx_bps]].forEach(function (x) {
+        if (isNum(x[1])) out += rate(x[0], x[1]); else missing.push(x[0]);
+      });
+      if (isNum(s.uptime)) out += metric("Açık kalma", null, "", null, "", false).replace('<div class="big">—</div>', '<div class="big">' + esc(fmtDur(s.uptime)) + "</div>");
+      [["CPU frekansı", r0(cpu.freq_mhz), "MHz"], ["GPU frekansı", r0(gpu.freq_mhz), "MHz"], ["CPU gücü", r0(pw.cpu_w), "W"], ["GPU gücü", r0(pw.gpu_w), "W"]].forEach(function (x) {
+        if (isNum(x[1])) out += metric(x[0], x[1], x[2], null, "", false); else missing.push(x[0]);
+      });
     }
-    return '<div class="metrics">' + out + "</div>";
+    var why = String(u.power || u["cpu.freq_mhz"] || "").split(":").slice(1).join(":").trim();
+    var note = missing.length ? '<div class="tiny mute notsup">Bu cihazda okunamıyor: ' + esc(missing.join(", ")) + (why ? " · " + esc(why) : "") + "</div>" : "";
+    return '<div class="metrics">' + out + "</div>" + note;
   }
   function rate(label, bps, reason) {
     if (!isNum(bps)) return metric(label, null, "", null, "", false, reason || "unavailable");
@@ -335,31 +387,55 @@
   function overview() {
     var d = dev(), s = st(), t = tel(), out = deviceBanner();
     if (!d) return out;
+    ensureHist();
+    if (kiosk()) return out + glance();
     var mode = s.mode || {}, prof = (mode.profiles || []).filter(function (p) { return p.key === mode.current; })[0];
+    var up = t ? fmtDur((t.sample || {}).uptime) : "—";
     out += '<div class="grid">';
-    out += '<div class="card c4"><h2>Durum</h2><dl class="kv"><dt>Bağlantı</dt><dd>' + (d.online ? '<span class="ok">Çevrimiçi</span>' : '<span class="bad">Çevrimdışı</span>') + "</dd>" +
-      "<dt>Son görülme</dt><dd>" + esc(d.online ? "şimdi" : ago(d.last_seen)) + "</dd>" +
-      "<dt>Aktif mod</dt><dd>" + esc(prof ? prof.title : mode.current === null && mode.profiles ? "Özel ayar" : "—") + "</dd>" +
-      "<dt>Açık kalma</dt><dd>" + esc(t ? fmtDur((t.sample || {}).uptime) : "—") + "</dd>" +
-      "<dt>Oturum</dt><dd>" + esc((s.session || {}).user || "—") + "</dd></dl></div>";
-    out += '<div class="card c8"><h2>Hızlı işlemler <span class="r"><button class="btn sm" data-act="edit-quick">' + (S.editQuick ? "Bitti" : "Düzenle") + "</button></span></h2>" + quickDeck() + "</div>";
-    out += '<div class="c12"><div class="row"><span class="grow"></span>' + staleNote() + "</div></div>";
-    out += '<div class="c12">' + metricsBlock(false) + "</div>";
+    out += '<div class="card c8 hero"><div class="row hero-h"><div class="grow"><div class="hero-name ell">' + esc(d.name) + '</div><div class="small dim">' +
+      (d.online ? '<span class="ok">● Çevrimiçi</span>' : '<span class="bad">● Çevrimdışı · ' + esc(ago(d.last_seen)) + "</span>") + " · " + esc(d.os || "") + " · açık " + esc(up) + "</div></div>" +
+      '<div class="hero-mode"><div class="tiny mute up">Aktif mod</div><div class="hero-val">' + esc(prof ? prof.title : mode.profiles ? "Özel ayar" : "—") + "</div></div></div>" + modeTiles() + "</div>";
+    out += '<div class="card c4 full-md"><h2>Çalan</h2>' + mediaCard(false) + "</div>";
+    out += '<div class="card c12"><h2>Hızlı işlemler <span class="r"><button class="btn sm ghost" data-act="edit-quick">' + (S.editQuick ? "Bitti" : "Düzenle") + "</button></span></h2>" + quickDeck() + "</div>";
+    out += '<div class="c12"><div class="row sechead"><h3 class="sec grow">Sistem</h3>' + staleNote() + ' <a href="#" class="small" data-view="performance">Performans →</a></div>' + metricsBlock(false, true) + "</div>";
     out += '<div class="card c4"><h2>Ses</h2>' + audioQuick() + "</div>";
     out += '<div class="card c4"><h2>Ekranlar</h2>' + displayTiles(true) + "</div>";
-    out += '<div class="card c4"><h2>Çalan</h2>' + mediaCard(false) + "</div>";
-    out += '<div class="card c6"><h2>Pil</h2>' + batteries() + "</div>";
-    out += '<div class="card c6"><h2>Modlar</h2>' + modeTiles() + "</div>";
-    out += '<div class="card c12"><h2>Portföy <span class="r"><a href="#" data-view="integrations">Ayrıntı</a></span></h2>' + financeMini() + "</div>";
+    out += '<div class="card c4"><h2>Pil</h2>' + batteryList() + "</div>";
+    out += '<div class="card c12"><h2>Portföy <span class="r"><button class="btn sm ghost" data-act="hide-money">' + icon(S.hideMoney ? "eyeoff" : "eye") + (S.hideMoney ? "Göster" : "Gizle") +
+      '</button> <a href="#" class="small" data-view="integrations">Ayrıntı →</a></span></h2>' + financeMini() + "</div>";
     return out + "</div>";
+  }
+  function kiosk() { return !!(window.matchMedia && window.matchMedia("(max-height: 460px) and (orientation: landscape)").matches); }
+  function pad2(n) { return ("0" + n).slice(-2); }
+  function glance() {
+    var t = tel(), s = (t && t.sample) || {}, cpu = s.cpu || {}, gpu = s.gpu || {}, m = st().media, dt = new Date();
+    var gs = function (l, v, temp) { return '<div class="g-stat"><div class="tiny mute">' + l + '</div><div class="big">' + (isNum(v) ? Math.round(v) : "—") + "<small>%</small></div>" +
+      '<div class="small dim">' + (isNum(temp) ? Math.round(temp) + " °C" : "") + "</div></div>"; };
+    return '<div class="glance"><div class="g-left"><div class="g-clock">' + pad2(dt.getHours()) + ":" + pad2(dt.getMinutes()) + '</div><div class="dim small">' +
+      esc(dt.toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" })) + "</div>" +
+      (m ? '<div class="g-media ell">♪ ' + esc(m.title) + ' <span class="dim">· ' + esc(m.artist) + "</span></div>" : "") +
+      '<div class="g-stats">' + gs("CPU", cpu.util, cpu.temp) + gs("GPU", gpu.util, gpu.temp) + "</div></div>" +
+      '<div class="g-right">' + modeTiles() + (m ? '<div class="ctl">' + cmdBtn("media.prev", {}, "", "prev") + cmdBtn("media.toggle", {}, "", m.playing ? "pause" : "play", "pri") + cmdBtn("media.next", {}, "", "next") + "</div>" : "") + "</div></div>";
+  }
+  function ensureHist() {
+    var h = S.hist[S.dev];
+    if ((!h || h.range !== S.histRange) && !S.histLoading) loadHist();
+  }
+  function batteryList() {
+    var t = tel(), b = t && (t.sample || {}).batteries, names = { mouse: "Fare", keyboard: "Klavye", headset: "Kulaklık" };
+    return '<div class="blist">' + ["mouse", "keyboard", "headset"].map(function (k) {
+      var x = b && b[k], ok = x && isNum(x.pct);
+      return '<div class="brow"><span class="bn">' + names[k] + '</span><span class="bbar"><i data-w="' + (ok ? x.pct : 0) + '" class="' + (ok && x.pct <= 15 && !x.charging ? "low" : "") + '"></i></span>' +
+        '<span class="bv mono">' + (ok ? "%" + Math.round(x.pct) + (x.charging ? " ⚡" : "") : '<span class="na">' + (x && x.state === "NOT_CONNECTED" ? "uykuda" : "—") + "</span>") + "</span></div>";
+    }).join("") + "</div>";
   }
   function quickDeck() {
     var items = S.quick || [];
     if (S.editQuick) return quickEditor();
     if (!items.length) return '<div class="dim">Hızlı işlem yok. Düzenle ile ekle.</div>';
     return '<div class="deck">' + items.map(function (q) {
-      var ok = supports(q.command), b = busy(q.command);
-      return '<button class="tile' + (b ? " busy" : "") + '" data-cmd="' + esc(q.command) + "\" data-params='" + esc(JSON.stringify(q.params || {})) + "'" +
+      var ok = supports(q.command);
+      return '<button class="tile' + pcls(q.command, q.params || {}) + '" data-cmd="' + esc(q.command) + "\" data-params='" + esc(JSON.stringify(q.params || {})) + "'" +
         (ok ? "" : " disabled title=\"" + esc(unsupportedWhy(q.command)) + "\"") + ">" + icon(q.icon) + '<span class="t">' + esc(q.title) + "</span></button>";
     }).join("") + "</div>";
   }
@@ -395,9 +471,12 @@
   function audioQuick() {
     var a = st().audio, out = (a && a.out) || {}, inp = (a && a.in) || {};
     if (!a) return '<div class="dim">Ses durumu yok</div>';
-    var vol = isNum(out.volume) ? Math.round(out.volume) : null;
-    return '<div class="row"><span class="grow ell">' + esc(out.name || "Varsayılan çıkış") + '</span><span class="mono">' + (vol === null ? "—" : "%" + vol) + "</span></div>" +
-      '<input type="range" min="0" max="100" step="1" data-range="audio.volume" value="' + (vol === null ? 0 : vol) + '"' + (supports("audio.volume") && vol !== null ? "" : " disabled") + ">" +
+    var vol = isNum(out.volume) ? Math.round(out.volume) : null, outs = a.outputs || [];
+    var sel = outs.length && supports("audio.set_default") ? '<select class="sel" data-sel="audio.set_default">' + outs.map(function (x) {
+      return '<option value="' + esc(x.id) + '"' + (x.default ? " selected" : "") + ">" + esc(x.name) + "</option>"; }).join("") + "</select>"
+      : '<div class="ell">' + esc(out.name || "Varsayılan çıkış") + "</div>";
+    return '<div class="row"><span class="grow">' + sel + '</span><span class="mono volv" id="vol_out">' + (vol === null ? "—" : "%" + vol) + "</span></div>" +
+      '<input type="range" min="0" max="100" step="1" data-range="audio.volume" data-out="vol_out" value="' + (vol === null ? 0 : vol) + '"' + (supports("audio.volume") && vol !== null ? "" : " disabled") + ">" +
       '<div class="row">' + cmdBtn("audio.mute", { on: !out.muted }, out.muted ? "Sesi aç" : "Sesi kapat", out.muted ? "volume" : "mute", "sm", out.muted) +
       cmdBtn("audio.mic_mute", { on: !inp.muted }, inp.muted ? "Mikrofonu aç" : "Mikrofonu kapat", inp.muted ? "micoff" : "mic", "sm", inp.muted) + "</div>";
   }
@@ -405,10 +484,10 @@
     var ds = st().displays;
     if (!ds) return '<div class="dim">Ekran listesi yok</div>';
     return '<div class="tiles">' + ds.map(function (m) {
-      var ok = supports("display.only");
-      return '<button class="tile' + (m.active ? " on" : "") + (busy("display.only") ? " busy" : "") + '" data-cmd="display.only" data-params=\'' + esc(JSON.stringify({ name: m.name })) + "'" + (ok ? "" : " disabled") + ">" +
+      var ok = supports("display.only"), pr = { name: m.name };
+      return '<button class="tile' + (m.active ? " on" : "") + pcls("display.only", pr) + '" data-cmd="display.only" data-params=\'' + esc(JSON.stringify(pr)) + "'" + (ok ? "" : " disabled") + ' title="Sadece bu ekran">' +
         icon("monitor") + '<span class="t ell">' + esc(m.label) + '</span><span class="s">' + esc(m.res + " · " + m.hz + " Hz") + (m.primary ? " · ana" : "") + (m.active ? "" : " · kapalı") + "</span></button>";
-    }).join("") + "</div>" + (compact ? '<div>' + cmdBtn("display.all", {}, "Hepsini aç", "desktop", "sm") + "</div>" : "");
+    }).join("") + "</div>" + (compact ? '<div class="mt8">' + cmdBtn("display.all", {}, "Hepsini aç", "desktop", "sm") + "</div>" : "");
   }
   function mediaCard(big) {
     var m = st().media, d = dev();
@@ -434,9 +513,9 @@
   function modeTiles() {
     var mode = st().mode || {};
     if (!mode.profiles) return '<div class="dim">Mod bilgisi yok</div>';
-    return '<div class="tiles">' + mode.profiles.map(function (p) {
-      var ok = supports("mode.apply");
-      return '<button class="tile' + (mode.current === p.key ? " on" : "") + (busy("mode.apply") ? " busy" : "") + '" data-cmd="mode.apply" data-params=\'' + esc(JSON.stringify({ name: p.key })) + "'" + (ok ? "" : " disabled") + ">" +
+    return '<div class="tiles modes">' + mode.profiles.map(function (p) {
+      var ok = supports("mode.apply"), pr = { name: p.key };
+      return '<button class="tile' + (mode.current === p.key ? " on" : "") + pcls("mode.apply", pr) + '" data-cmd="mode.apply" data-params=\'' + esc(JSON.stringify(pr)) + "'" + (ok ? "" : " disabled") + ">" +
         icon(p.icon) + '<span class="t">' + esc(p.title) + '</span><span class="s">' + esc(p.sub || "") + "</span></button>";
     }).join("") + "</div>";
   }
@@ -520,35 +599,56 @@
     var h = S.hist[S.dev], s = t.sample || {}, ram = s.ram || {}, gpu = s.gpu || {};
     if (!h) return;
     h.points.push({ ts: t.ts, cpu: (s.cpu || {}).util, gpu: gpu.util, cpu_t: (s.cpu || {}).temp, gpu_t: gpu.temp,
-      ram: isNum(ram.used) && ram.total ? ram.used * 100 / ram.total : null, rx: (s.net || {}).rx_bps, tx: (s.net || {}).tx_bps });
-    var cut = now() - S.offset - S.histRange * 60;
+      ram: isNum(ram.used) && ram.total ? ram.used * 100 / ram.total : null,
+      vram: isNum(gpu.vram_used) && gpu.vram_total ? gpu.vram_used * 100 / gpu.vram_total : null,
+      rx: (s.net || {}).rx_bps, tx: (s.net || {}).tx_bps });
+    var cut = now() - S.offset - Math.max(S.histRange, 15) * 60;
     while (h.points.length && h.points[0].ts < cut) h.points.shift();
   }
   function loadHist() {
-    var id = S.dev;
+    var id = S.dev, range = S.histRange;
     if (!id) return;
-    api("GET", "/api/devices/" + id + "/telemetry?minutes=" + S.histRange).then(function (r) { if (r.ok) { S.hist[id] = { points: r.points, range: S.histRange }; renderMain(); } });
+    S.histLoading = true;
+    api("GET", "/api/devices/" + id + "/telemetry?minutes=" + range).then(function (r) {
+      S.histLoading = false;
+      if (r.ok) { S.hist[id] = { points: r.points, range: range }; renderMain(); }
+    });
   }
-  function chart(points, keys, max) {
-    var w = 600, h = 120, t1 = now() - S.offset, t0 = t1 - S.histRange * 60, lines = "";
-    if (!max) { max = 1; points.forEach(function (p) { keys.forEach(function (k) { if (isNum(p[k]) && p[k] > max) max = p[k]; }); }); }
-    keys.forEach(function (k, i) {
-      var pts = points.filter(function (p) { return isNum(p[k]); }).map(function (p) { return (((p.ts - t0) / (t1 - t0)) * w).toFixed(1) + "," + (h - Math.min(1, p[k] / max) * (h - 4) - 2).toFixed(1); });
+  var CH = {}, chN = 0;
+  function fmtUnit(v, unit) {
+    if (!isNum(v)) return "—";
+    if (unit === "B/s") return fmtRate(v);
+    return Math.round(v) + (unit === "°C" ? " °C" : unit || "");
+  }
+  // series: [[anahtar, etiket], ...]; ilk seri düz, ikincisi kesikli çizilir
+  function chart(points, series, max, unit) {
+    var w = 600, h = 130, t1 = now() - S.offset, t0 = t1 - S.histRange * 60, lines = "", id = "ch" + (++chN);
+    if (!max) { max = 0; points.forEach(function (p) { series.forEach(function (sr) { if (isNum(p[sr[0]]) && p[sr[0]] > max) max = p[sr[0]]; }); }); max = max * 1.15 || 1; }
+    series.forEach(function (sr, i) {
+      var pts = points.filter(function (p) { return isNum(p[sr[0]]); }).map(function (p) { return (((p.ts - t0) / (t1 - t0)) * w).toFixed(1) + "," + (h - Math.min(1, p[sr[0]] / max) * (h - 4) - 2).toFixed(1); });
       if (pts.length > 1) lines += '<polyline class="' + (i ? "ln2" : "ln") + '" points="' + pts.join(" ") + '"/>';
     });
-    return '<svg class="chart" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none"><line class="gr" x1="0" y1="' + h / 2 + '" x2="' + w + '" y2="' + h / 2 + '"/>' + (lines || "") + "</svg>" + (lines ? "" : '<div class="dim small">Bu aralıkta veri yok</div>');
+    CH[id] = { points: points, series: series, t0: t0, t1: t1, unit: unit };
+    var last = points.length ? points[points.length - 1] : null;
+    var legend = '<div class="cleg">' + series.map(function (sr, i) {
+      return '<span class="' + (i ? "k2" : "k1") + '"><i></i>' + esc(sr[1]) + " <b>" + esc(last ? fmtUnit(last[sr[0]], unit) : "—") + "</b></span>";
+    }).join("") + "</div>";
+    var rangeLbl = S.histRange >= 1440 ? new Date(t0 * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) : new Date(t0 * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    return legend + '<div class="chartbox" data-ch="' + id + '"><span class="yl yt">' + esc(fmtUnit(max, unit)) + '</span><span class="yl ym">' + esc(fmtUnit(max / 2, unit)) + "</span>" +
+      '<svg class="chart" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none"><line class="gr" x1="0" y1="' + h / 2 + '" x2="' + w + '" y2="' + h / 2 + '"/><line class="gr" x1="0" y1="2" x2="' + w + '" y2="2"/>' + lines + "</svg>" +
+      '<i class="cur"></i><div class="tip"></div><div class="xl"><span>' + esc(rangeLbl) + "</span><span>şimdi</span></div></div>" + (lines ? "" : '<div class="dim small">Bu aralıkta veri yok</div>');
   }
   function performanceView() {
     var out = deviceBanner(), h = S.hist[S.dev];
-    if (!h || h.range !== S.histRange) { loadHist(); h = { points: [] }; }
+    if (!h || h.range !== S.histRange) { ensureHist(); h = { points: [] }; }
     var ranges = [[60, "1 sa"], [360, "6 sa"], [1440, "24 sa"], [10080, "7 gün"]];
     out += '<div class="row"><span class="grow">' + staleNote() + '</span><span class="seg">' + ranges.map(function (r) { return '<button data-range-h="' + r[0] + '" class="' + (S.histRange === r[0] ? "on" : "") + '">' + r[1] + "</button>"; }).join("") + "</span></div>";
     out += metricsBlock(true);
     var p = h.points;
-    out += '<div class="grid"><div class="card c6"><h2>CPU / GPU kullanımı <span class="r legend">düz CPU · kesikli GPU</span></h2>' + chart(p, ["cpu", "gpu"], 100) + "</div>";
-    out += '<div class="card c6"><h2>Sıcaklık <span class="r legend">düz CPU · kesikli GPU (°C)</span></h2>' + chart(p, ["cpu_t", "gpu_t"], 100) + "</div>";
-    out += '<div class="card c6"><h2>RAM %</h2>' + chart(p, ["ram"], 100) + "</div>";
-    out += '<div class="card c6"><h2>Ağ <span class="r legend">düz indirme · kesikli yükleme</span></h2>' + chart(p, ["rx", "tx"]) + "</div>";
+    out += '<div class="grid"><div class="card c6"><h2>CPU / GPU kullanımı</h2>' + chart(p, [["cpu", "CPU"], ["gpu", "GPU"]], 100, "%") + "</div>";
+    out += '<div class="card c6"><h2>Sıcaklık</h2>' + chart(p, [["cpu_t", "CPU"], ["gpu_t", "GPU"]], 100, "°C") + "</div>";
+    out += '<div class="card c6"><h2>Bellek</h2>' + chart(p, [["ram", "RAM"], ["vram", "VRAM"]], 100, "%") + "</div>";
+    out += '<div class="card c6"><h2>Ağ</h2>' + chart(p, [["rx", "İndirme"], ["tx", "Yükleme"]], 0, "B/s") + "</div>";
     var t = tel(), disks = t && (t.sample || {}).disks;
     out += '<div class="card c6"><h2>Diskler</h2>' + (disks && disks.length ? disks.map(function (d) { var pc = d.total ? d.used * 100 / d.total : null; return '<div class="row"><span class="grow">' + esc(d.mount) + '</span><span class="mono small">' + esc(fmtBytes(d.used)) + " / " + esc(fmtBytes(d.total)) + '</span></div><div class="bar"><i data-w="' + pc + '"></i></div>'; }).join("") : '<div class="dim">Disk bilgisi yok</div>') + "</div>";
     var fans = t && (t.sample || {}).fans, u = (t && t.unavailable) || {};
@@ -558,9 +658,9 @@
   }
 
   function mediaView() {
-    return deviceBanner() + '<div class="grid"><div class="card c8"><h2>Şu an çalan</h2>' + mediaCard(true) + '</div><div class="card c4"><h2>Bilgi</h2><p class="dim small">Medya Windows oturumundan (SMTC) okunur: Spotify, tarayıcı, Apple Music (EAMusic) vb. Düğmeler Windows medya tuşlarını kullanır, o an çalan uygulamaya gider.</p></div></div>';
+    return deviceBanner() + '<div class="grid"><div class="card c12"><h2>Şu an çalan</h2>' + mediaCard(true) +
+      '<p class="tiny mute mt8">Windows oturumundan (SMTC) okunur: Spotify, tarayıcı, Apple Music vb. Düğmeler o an çalan uygulamaya gider.</p></div></div>';
   }
-
   function profilesView() {
     var out = deviceBanner() + '<div class="grid"><div class="card c12"><h2>Mevcut modlar</h2>' + modeTiles() + "</div>";
     out += '<div class="card c12"><h2>Özel profiller <span class="r"><button class="btn sm" data-act="profile-new">' + icon("plus") + "Yeni profil</button></span></h2>";
@@ -695,7 +795,16 @@
       '</table><button class="btn danger" data-act="logout">Çıkış yap</button><p class="tiny dim">Sürüm ' + esc(S.version) + "</p></div></div>";
   }
 
-  var VIEW_FN = { overview: overview, devices: devicesView, audio: audioView, displays: displaysView, performance: performanceView, media: mediaView,
+  function controlView() {
+    var out = deviceBanner(), keep = deviceBanner;
+    deviceBanner = function () { return ""; };
+    try {
+      out += '<h3 class="sec">Ses</h3>' + audioView() + '<h3 class="sec">Medya</h3>' + mediaView() +
+        '<h3 class="sec">Ekranlar</h3>' + displaysView() + '<h3 class="sec">Uygulamalar</h3>' + appsView();
+    } finally { deviceBanner = keep; }
+    return out;
+  }
+  var VIEW_FN = { control: controlView, overview: overview, devices: devicesView, audio: audioView, displays: displaysView, performance: performanceView, media: mediaView,
     profiles: profilesView, apps: appsView, integrations: integrationsView, activity: activityView, settings: settingsView };
 
   // ================= giriş / kurulum =================
@@ -725,8 +834,10 @@
       if (el.getAttribute("data-modal") === "ok" && m) { var v = $("modal_in") ? $("modal_in").value : null; renderModal(); m.run(v); } else renderModal();
       return;
     }
+    if ((el = closest(e.target, "[data-pal-i]"))) { palRun(+el.getAttribute("data-pal-i")); return; }
+    if ((el = closest(e.target, "[data-pal]")) && e.target === el) { S.palette = null; renderPalette(); return; }
     if ((el = closest(e.target, "[data-view]"))) {
-      e.preventDefault(); S.view = el.getAttribute("data-view"); S.profileForm = null;
+      e.preventDefault(); S.view = ALIAS[el.getAttribute("data-view")] || el.getAttribute("data-view"); S.profileForm = null; S.chartHover = false;
       if (S.view === "activity") S.activity = null; if (S.view === "settings") S.settings = null;
       if (S.view === "overview" || S.view === "integrations") refreshFinance();
       render(); return;
@@ -763,6 +874,12 @@
   }
   function action(a) {
     if (a === "edit-quick") { S.editQuick = !S.editQuick; renderMain(); }
+    else if (a === "hide-money") {
+      S.hideMoney = !S.hideMoney;
+      try { window.localStorage.setItem("acc_hide_money", S.hideMoney ? "1" : "0"); } catch (x) { }
+      renderMain();
+    }
+    else if (a === "palette") openPalette();
     else if (a === "quick-add") { var p = presets()[+$("qadd").value]; if (p) { S.quick.push(p); saveQuick(); } }
     else if (a === "pair") api("POST", "/api/pairing", {}).then(function (r) { if (r.ok) { S.pairing = r; renderMain(); } else toast(r.error, "failed"); });
     else if (a === "copykey") { copy(S.pairing && S.pairing.key); }
@@ -793,6 +910,7 @@
   document.addEventListener("change", function (e) {
     var el = e.target, k = el.getAttribute && el.getAttribute("data-range");
     if (el.id === "devsel") { S.dev = el.value; renderMain(); return; }
+    if (el.getAttribute && el.getAttribute("data-sel") === "audio.set_default") { el.blur(); send("audio.set_default", { id: el.value }); return; }
     if (!k) return;
     S.dragging = false;
     var v = parseInt(el.value, 10);
@@ -800,6 +918,77 @@
     else if (k === "audio.volume.in") send("audio.volume", { level: v, direction: "in" });
     else if (k === "audio.app_volume") send("audio.app_volume", { app: el.getAttribute("data-app"), level: v });
   });
+  // kaydırıcı sürüklenirken değeri anında göster (komut bırakınca gider)
+  document.addEventListener("input", function (e) {
+    var el = e.target;
+    if (el.id === "pal_in") { S.palette.q = el.value; S.palette.sel = 0; palList(); return; }
+    var o = el.getAttribute && el.getAttribute("data-out");
+    if (o && $(o)) $(o).textContent = "%" + el.value;
+  });
+  // grafik ipucu (masaüstü)
+  document.addEventListener("mousemove", function (e) {
+    var box = closest(e.target, ".chartbox"), olds = document.querySelectorAll(".chartbox.hov"), i;
+    for (i = 0; i < olds.length; i++) if (olds[i] !== box) olds[i].className = "chartbox";
+    S.chartHover = !!box;
+    if (!box) return;
+    S.chartHoverAt = now();
+    var c = CH[box.getAttribute("data-ch")], svg = box.querySelector("svg");
+    if (!c || !c.points.length || !svg) return;
+    var r = svg.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), ts = c.t0 + f * (c.t1 - c.t0), best = null;
+    c.points.forEach(function (p) { if (!best || Math.abs(p.ts - ts) < Math.abs(best.ts - ts)) best = p; });
+    if (!best) return;
+    var x = (best.ts - c.t0) / (c.t1 - c.t0) * r.width, tip = box.querySelector(".tip"), cur = box.querySelector(".cur");
+    tip.innerHTML = '<div class="tiny dim">' + esc(new Date(best.ts * 1000).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + "</div>" +
+      c.series.map(function (sr) { return esc(sr[1]) + " <b>" + esc(fmtUnit(best[sr[0]], c.unit)) + "</b>"; }).join("<br>");
+    box.className = "chartbox hov";
+    cur.style.left = x + "px";
+    tip.style.left = Math.min(Math.max(0, x + 10), r.width - 150) + "px";
+  });
+  // komut paleti (Ctrl+K ya da /)
+  function openPalette() { S.palette = { q: "", sel: 0, items: [] }; renderPalette(); }
+  function paletteItems() {
+    var q = S.palette.q.toLowerCase().trim();
+    var items = VIEWS.map(function (v) { return { title: "Git: " + v[1], icon: v[2], view: v[0] }; }).concat(presets());
+    return items.filter(function (x) { return !q || x.title.toLowerCase().indexOf(q) >= 0 || (x.command || "").indexOf(q) >= 0; }).slice(0, 14);
+  }
+  function renderPalette() {
+    var box = $("palette");
+    if (!S.palette) { if (box) box.parentNode.removeChild(box); return; }
+    if (!box) {
+      box = document.createElement("div"); box.id = "palette"; document.body.appendChild(box);
+      box.innerHTML = '<div class="modal-bg pal-bg" data-pal="bg"><div class="modal pal"><div class="palin">' + icon("search") + '<input type="text" id="pal_in" placeholder="Komut ya da sayfa ara…" autocomplete="off"></div>' +
+        '<div id="pal_list" class="list"></div><div class="tiny mute palhint">↑ ↓ seç · Enter çalıştır · Esc kapat</div></div></div>';
+    }
+    palList();
+    $("pal_in").focus();
+  }
+  function palList() {
+    var items = paletteItems();
+    S.palette.items = items;
+    if (S.palette.sel >= items.length) S.palette.sel = 0;
+    $("pal_list").innerHTML = items.map(function (x, i) {
+      var ok = x.view || supports(x.command);
+      return '<button class="item' + (i === S.palette.sel ? " on" : "") + '" data-pal-i="' + i + '"' + (ok ? "" : " disabled") + ">" + icon(x.icon) + '<span class="grow">' + esc(x.title) + "</span>" +
+        (x.command ? '<span class="tiny mute">' + esc((S.catalog.commands[x.command] || {}).title || x.command) + "</span>" : "") + "</button>";
+    }).join("") || '<div class="dim">Sonuç yok</div>';
+  }
+  function palRun(i) {
+    var x = S.palette && S.palette.items[i];
+    if (!x) return;
+    S.palette = null; renderPalette();
+    if (x.view) { S.view = x.view; render(); } else if (supports(x.command)) send(x.command, x.params || {});
+  }
+  document.addEventListener("keydown", function (e) {
+    if (!S.user) return;
+    var a = document.activeElement, typing = a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.id !== "pal_in";
+    if (!S.palette && ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K") || e.key === "/" && !typing)) { e.preventDefault(); openPalette(); return; }
+    if (!S.palette) return;
+    if (e.key === "Escape") { S.palette = null; renderPalette(); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); var n = S.palette.items.length; if (n) { S.palette.sel = (S.palette.sel + (e.key === "ArrowDown" ? 1 : n - 1)) % n; palList(); } }
+    else if (e.key === "Enter") { e.preventDefault(); palRun(S.palette.sel); }
+  });
+  window.addEventListener("resize", function () { schedule(); });
+  document.addEventListener("mouseout", function (e) { if (!e.relatedTarget) S.chartHover = false; });
   ["mousedown", "touchstart"].forEach(function (t) { document.addEventListener(t, function (e) { if (e.target.type === "range") S.dragging = true; }, true); });
   ["mouseup", "touchend", "touchcancel"].forEach(function (t) { document.addEventListener(t, function () { setTimeout(function () { S.dragging = false; }, 400); }, true); });
   document.addEventListener("submit", function (e) {
@@ -834,6 +1023,7 @@
     if (!S.user) return;
     if (S.displayUntil && now() < S.displayUntil + 2) schedule();
     if (S.pairing && S.view === "devices") schedule();
+    if (S.view === "overview" && kiosk() && new Date().getSeconds() === 0) schedule();
     toasts();
   }, 1000);
   setInterval(function () { if (S.user) { refreshFinance(); if (!es) refresh(); } }, 60000);
