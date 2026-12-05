@@ -9,7 +9,7 @@
   --mono: "Roboto Mono", "Consolas", "DejaVu Sans Mono", monospace;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
+html, body, #app { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
 body { font: 15px/1.4 var(--sans); -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
@@ -65,6 +65,7 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 
 .metrics { display: grid; grid-gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .metric { background: var(--panel); border-radius: var(--r); padding: 12px 14px; min-height: 96px; position: relative; }
+.metrics + .grid, .row + .metrics { margin-top: 12px; }
 .metric .lbl { font-size: 13px; color: var(--dim); }
 .metric .sub { font-size: 12px; color: var(--mute); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .metric.hot .big { color: var(--bad); }
@@ -83,11 +84,11 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 .btn[disabled], .tile[disabled], .tile.off { opacity: .38; cursor: not-allowed; }
 .btn.busy, .tile.busy { opacity: .7; }
 .btn.busy:after, .tile.busy:after { content: "…"; margin-left: 4px; }
-.tiles { display: grid; grid-gap: 10px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.tiles { display: grid; grid-gap: 10px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .tile { background: var(--panel2); border-radius: var(--r); padding: 14px; min-height: 84px; text-align: left; display: flex; flex-direction: column; justify-content: space-between; }
 .tile .t { font-weight: 600; margin-top: 8px; } .tile .s { font-size: 12px; color: var(--dim); }
 .tile.on { background: var(--ac); color: var(--on-ac); } .tile.on .s { color: rgba(0,0,0,.6); }
-.deck { display: grid; grid-gap: 10px; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.deck { display: grid; grid-gap: 10px; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
 .deck .tile { min-height: 96px; align-items: center; justify-content: center; text-align: center; }
 .deck .tile svg.i { width: 28px; height: 28px; }
 .list > * { display: flex; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -179,3 +180,4 @@ table.t td.num { text-align: right; font-family: var(--mono); white-space: nowra
   .big { font-size: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+table.t th.num, table.t td.num { text-align: right; }

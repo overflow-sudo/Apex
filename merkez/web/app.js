@@ -313,16 +313,20 @@
     if (full) {
       out += metric("CPU frekansı", r0(cpu.freq_mhz), "MHz", null, "", false, u["cpu.freq_mhz"]) +
         metric("GPU frekansı", r0(gpu.freq_mhz), "MHz", null, "", false, u["gpu.freq_mhz"]) +
-        metric("Disk okuma", null, "", null, "", false) .replace('<div class="big">—</div>', '<div class="big">' + esc(fmtRate((s.disk_io || {}).read_bps)) + "</div>" + (u.disk_io ? na(u.disk_io) : "")) +
-        metric("Disk yazma", null, "", null, "", false).replace('<div class="big">—</div>', '<div class="big">' + esc(fmtRate((s.disk_io || {}).write_bps)) + "</div>") +
-        metric("İndirme", null, "", null, "", false).replace('<div class="big">—</div>', '<div class="big">' + esc(fmtRate((s.net || {}).rx_bps)) + "</div>" + (u.net ? na(u.net) : "")) +
-        metric("Yükleme", null, "", null, "", false).replace('<div class="big">—</div>', '<div class="big">' + esc(fmtRate((s.net || {}).tx_bps)) + "</div>") +
+        rate("Disk okuma", (s.disk_io || {}).read_bps, u.disk_io) + rate("Disk yazma", (s.disk_io || {}).write_bps, u.disk_io) +
+        rate("İndirme", (s.net || {}).rx_bps, u.net) + rate("Yükleme", (s.net || {}).tx_bps, u.net) +
         metric("Açık kalma", null, "", null, "", false).replace('<div class="big">—</div>', '<div class="big">' + esc(fmtDur(s.uptime)) + "</div>");
       var pw = s.power || {};
       out += metric("CPU gücü", r0(pw.cpu_w), "W", null, "", false, isNum(pw.cpu_w) ? null : u.power || "unsupported") +
         metric("GPU gücü", r0(pw.gpu_w), "W", null, "", false, isNum(pw.gpu_w) ? null : u.power || "unsupported");
     }
     return '<div class="metrics">' + out + "</div>";
+  }
+  function rate(label, bps, reason) {
+    if (!isNum(bps)) return metric(label, null, "", null, "", false, reason || "unavailable");
+    var u = ["B", "KB", "MB", "GB"], i = 0, b = bps;
+    while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+    return metric(label, b >= 100 || i === 0 ? Math.round(b) : Math.round(b * 10) / 10, u[i] + "/sn", null, "", false);
   }
   function r0(v) { return isNum(v) ? Math.round(v) : null; }
   function r1(v) { return isNum(v) ? Math.round(v) : null; }
@@ -629,7 +633,7 @@
 
   function integrationsView() {
     var d = dev(), f = (d || {}).features || {}, out = '<div class="grid"><div class="card c12"><h2>Apex Finance <span class="r small">salt okunur</span></h2>' + financeFull() + "</div>";
-    out += '<div class="card c6"><h2>Kumanda eklentileri</h2>' + (d && f.plugins ? '<p class="tiny dim">Bilgisayardaki kumandada yüklü olanlar. "Yüklü" çalıştığı anlamına gelmez; her eklentinin kendi durumu yerel arayüzde.</p>' + f.plugins.map(function (p) { return '<span class="pill">' + esc(p) + "</span> "; }).join("") : '<div class="dim">Cihaz bağlı değil</div>') + "</div>";
+    out += '<div class="card c6"><h2>Kumanda eklentileri</h2>' + (d && f.plugins ? '<p class="tiny dim">Bilgisayardaki kumandada yüklü olanlar. "Yüklü" çalıştığı anlamına gelmez; her eklentinin kendi durumu yerel arayüzde.</p>' + f.plugins.map(function (p) { return '<span class="pill">' + esc(p) + "</span> "; }).join("") : '<div class="dim">' + (d ? "Bu cihaz eklenti listesi bildirmedi" : "Cihaz yok") + "</div>") + "</div>";
     out += '<div class="card c6"><h2>Discord</h2>' + (supports("discord.mute") ? cmdBtn("discord.mute", {}, "Mikrofon (sustur)", "mic") + cmdBtn("discord.deafen", {}, "Kulaklık (sağırlaştır)", "headphones") : '<div class="dim">Discord eklentisi bu cihazda yok ya da cihaz çevrimdışı</div>') + "</div>";
     if (d) {
       out += '<div class="card c12"><h2>Wake-on-LAN</h2><p class="dim small">Gereksinimler: BIOS\'ta Wake on LAN açık, ağ kartında "Wake on Magic Packet" açık, kapatmada Hızlı Başlangıç kapalı ve PC kabloyla aynı ağda. Paketin gittiği doğrulanır; açıldığı cihaz bağlanınca görülür.</p>' +
