@@ -13,7 +13,8 @@ services:
     user: "1000:1000"
     read_only: true
     cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
+    # no-new-privileges: snap Docker + AppArmor'da "exec: operation not permitted" verdiği için yok;
+    # cap_drop ALL yetki sınırını boşalttığından setuid ile yetki yükseltme yine mümkün değil.
     tmpfs: ["/tmp:size=16m"]
     env_file: ${ACC_ENV_FILE:-../../.env}
     environment:
