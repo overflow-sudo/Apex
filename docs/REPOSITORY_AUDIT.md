@@ -19,6 +19,21 @@ yer tutucuyla yazılır (`<sunucu-ip>`, `<pc-ip>`), çünkü depo herkese açık
 | 8 | Windows'ta çalışan sürüm ile GitHub sürümünün karşılaştırılması | ⛔ **Blocked**: kumanda TCP bağlantısını kabul ediyor ama 20 sn içinde HTTP cevabı vermiyor; PC'de SSH/RDP/WinRM yok |
 | 9 | Windows donanım testleri | ⛔ **Blocked**: Windows'a erişim yok (bkz. TEST_REPORT.md) |
 
+### Fazlar
+
+| Faz | İş | Durum |
+|---|---|---|
+| 1 | Depo ve altyapı denetimi (bu belge) | ✅ |
+| 2 | Protokol + sunucu (oturum, eşleştirme, cihazlar, komut yönlendirme, telemetri, etkinlik, WoL, Finance) | ✅ |
+| 3 | Masaüstü ajanı (kumanda eklentisi, yeniden bağlanma, tekrar/süre koruması, DPAPI) | ✅ kod · ⛔ Windows'ta doğrulama **Blocked** |
+| 4 | Yerel kumanda sertleştirmesi + Finance'in sunucuya taşınması | ✅ |
+| 5 | Web paneli (11 görünüm, hızlı işlemler, profiller, duyarlı/kiosk) | ✅ · gerçek eski Android cihaz **Blocked** |
+| 6 | Docker dağıtımı (`/opt/apex-control-center`), TLS, Finance zamanlayıcısı, yedek/geri yükleme | ✅ LAN'da çalışıyor |
+| 7 | Windows kurulum araçları (`Merkez_Esle.bat`, `Merkez_Durdur.bat`) | ✅ hazır · ⛔ kurulum **Blocked** |
+| 8 | Testler (36, Python 3.12 + 3.8) | ✅ · donanım testleri **Blocked** |
+| 9 | Belgeler | ✅ |
+| – | `main`e birleştirme, GitHub'a gönderme, Windows'taki sürümü güncelleme, internet erişimi | ⏸ kullanıcı onayı bekliyor |
+
 ## 1. Mevcut mimari (PC Kumanda / "Apex" deposu)
 
 ```

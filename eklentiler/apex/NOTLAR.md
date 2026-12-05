@@ -2,6 +2,10 @@
 
 Emir'in portföy uygulamasını (APEX FINANCE, `C:\Users\emir\Desktop\EABorsa`, Node sunucusu `127.0.0.1:8787`) kumandada gösterir.
 
+> **2026-12-05 (Control Center dalı):** varsayılan `kaynak: "merkez"`. Finance artık Ubuntu sunucusunda çalışıyor; eklenti veriyi
+> merkez ajanından (`merkez.agent.shared.finance`) alır, Windows'ta Node başlatmaz, `otomatik_ac` varsayılanı `False`, bekçi sadece
+> `kaynak` merkez değilken çalışır. Eski davranış: `yerel/bu_pc.json` → `"apex": {"kaynak": "yerel", "otomatik_ac": true}`.
+
 ## Ne yapıyor
 - **Portföy sekmesi** (`apex`, order 45, ikon `apex`): toplam değer, yatırılan, toplam K/Z, bugünkü değişim; "değer · yatırılan"
   çizgisi (düz = değer, kesikli = yatırılan para; başlıkta toplam getiri %); varlık listesi (değer, ağırlık, K/Z %); tür dağılımı çubuğu.

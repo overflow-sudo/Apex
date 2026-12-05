@@ -13,6 +13,22 @@ Voicemeeter ayarı), o an ne olup bittiğini (çalan şarkı, açık oyun, kriti
 > Program bilgisayarda **PC Kumanda** adıyla kurulur ve çalışır: kurulum klasörü `C:\PC_Kumanda`, zamanlanmış görev "PC Kumanda",
 > güvenlik duvarı kuralı "PC Kumanda". Depodaki `apex` eklentisi ise ayrı bir şeydir (APEX FINANCE portföy ekranı).
 
+## APEX Control Center (merkezi panel, geliştirme dalı)
+
+`feature/centralized-control-center` dalında kumanda, bir Ubuntu sunucusundaki **Control Center**'a bağlanan bir masaüstü
+ajanına da dönüşür. Yerel arayüz (8765) aynen çalışmaya devam eder; merkez isteğe bağlıdır.
+
+- **Sunucu** (`merkez/server/`, Docker): oturum açma, cihaz eşleştirme, komut yönlendirme, telemetri geçmişi, etkinlik kaydı,
+  Wake-on-LAN, salt okunur Finance özeti. Sadece Python standart kütüphanesi + SQLite.
+- **Web paneli** (`merkez/web/`): Türkçe; telefon, tablet, eski Android ve yatay kiosk ekranı için. Genel Bakış, Cihazlar, Ses,
+  Ekranlar, Performans, Medya, Profiller, Uygulamalar, Entegrasyonlar, Etkinlik, Ayarlar; düzenlenebilir hızlı işlemler.
+- **Ajan** (`eklentiler/merkez/` + `merkez/agent/`): sunucuya TLS üzerinden kendisi bağlanır (PC'de yeni port yok),
+  yönetici izni istemez, kullanıcı durdurabilir. Sadece katalogdaki komutlar; kabuk komutu yok.
+
+Belgeler: [mimari](docs/ARCHITECTURE.md) · [sunucu kurulumu](docs/SERVER_DEPLOYMENT.md) · [Windows kurulumu](docs/WINDOWS_INSTALLATION.md) ·
+[protokol](docs/AGENT_PROTOCOL.md) · [API](docs/API_REFERENCE.md) · [güvenlik](docs/SECURITY.md) · [test raporu](docs/TEST_REPORT.md) ·
+[geri alma](docs/ROLLBACK.md) · [yol haritası](docs/ROADMAP.md) · [depo denetimi](docs/REPOSITORY_AUDIT.md)
+
 ## Özellikler
 
 | Sekme / parça | Ne yapar |
@@ -125,6 +141,7 @@ Kendi arayüzü olan büyük özellikler `eklentiler/<ad>/` klasöründe durur v
 | `minecraft` | Harita sekmesi (sadece oyun açıkken görünür): oyuncunun canlı konumu ve seed'den çizilen biyom / yapı haritası. | Minecraft Java 26.x + Fabric Loader. Köprü modu `eklentiler/minecraft/mod/pckumanda-bridge-1.0.2.jar`'ı Minecraft'ın `mods` klasörüne kopyala. Harita çizimi depodaki `native/mcmap.dll` ile yapılır ([cubiomes](https://github.com/Cubitect/cubiomes) üzerine; kaynağı `mcmap.c`). Ayrıntılar: `eklentiler/minecraft/NOTLAR.md`. |
 | `applemusic` | Müzik sekmesi: çalma kontrolü, çalma listeleri, canlı spektrum. | Yazarın kendi Apple Music istemcisi **EAMusic** (`127.0.0.1:3000`). EAMusic yoksa sekme "kapalı" görünür; kullanmayacaksan eklentiyi kapat. |
 | `apex` | Portföy sekmesi ve boşta tam ekran slaytlar (portföy özeti + sistem). | Yazarın kendi portföy uygulaması **APEX FINANCE** (Node.js, `127.0.0.1:8787`). Yoksa sadece sistem slaytı görünür; kullanmayacaksan eklentiyi kapat. |
+| `merkez` | APEX Control Center ajanı: sunucuya bağlanır, panelden gelen komutları çalıştırır. Yerel arayüzde Sistem → Merkez. | Eşleşme: `Merkez_Esle.bat` ([kurulum](docs/WINDOWS_INSTALLATION.md)). Eşleşmemişse hiçbir şey yapmaz. |
 | `_ornek` | Yeni eklenti için şablon (kapalı). | — |
 
 Kendi eklentini yazmak için: [`eklentiler/EKLENTI_REHBERI.md`](eklentiler/EKLENTI_REHBERI.md).
@@ -134,6 +151,7 @@ Kendi eklentini yazmak için: [`eklentiler/EKLENTI_REHBERI.md`](eklentiler/EKLEN
 - Kumanda sadece yerel ağ için tasarlandı. **Portu internete açma** (modemde port yönlendirme yapma).
 - Varsayılan olarak PIN yok: aynı ağdaki herkes ekranları, sesi değiştirebilir ve bilgisayarı kapatabilir. Paylaşılan bir ağdaysan `config.PIN` ayarla.
 - Güvenlik duvarı kuralı sadece yerel alt ağdan gelen bağlantılara izin verir.
+- Komut uç noktası (`/api/action`) sadece `application/json` kabul eder ve `Host` başlığını denetler: başka bir web sitesinin tarayıcı üzerinden komut göndermesi (CSRF, DNS rebinding) engellenir. Telefondan IP yerine bir adla açıyorsan adı `config.EK_HOSTLAR`'a ekle.
 - Resim gibi zararsız içerik sunan birkaç adres (kapak resmi, duvar kağıdı) PIN istemez. Bilgisayardaki programların kullandığı yerel adresler sadece `127.0.0.1`'den kabul edilir.
 
 ## Sorun giderme
@@ -157,7 +175,11 @@ eklentiler/            kendi arayüzü olan büyük özellikler
 web/                   telefonda açılan arayüz (index.html, style.css, app.js, manifest.json)
 kurulum/               Kur.bat ve Kaldir.bat'ın çalıştırdığı PowerShell betikleri
 notlar/                konu konu geliştirici notları (Türkçe)
+merkez/                APEX Control Center: protocol.py + ws.py (ortak), server/ (sunucu), agent/ (ajan), web/ (panel)
+deploy/                Dockerfile, compose, TLS / yedek / geri yükleme betikleri, systemd zamanlayıcıları
+docs/                  Control Center belgeleri
 Kur.bat, Kaldir.bat    kurulum / güncelleme ve kaldırma
+Merkez_Esle.bat        Control Center'a eşleştirme (yönetici izni gerekmez); Merkez_Durdur.bat bağlanmayı durdurur
 *.exe                  NirSoft MultiMonitorTool ve SoundVolumeView
 *.xml                  örnek Voicemeeter Potato ayarları
 ```

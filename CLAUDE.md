@@ -137,6 +137,8 @@ Kart öğesine `"img": url` (ve `"img_white": true`) verilirse ikon yerine resim
   (`eklentiler/discord/`): Ses sekmesinde sustur/sağırlaştır + ses kanalı, yerel RPC; kurulum `uygulama.json` (git dışı).
   **Kamyon** (`eklentiler/kamyon/`): ETS2/ATS gösterge paneli; kendi derlediğimiz SCS telemetri DLL'i oyunların plugins
   klasörüne kendiliğinden kurulur. Ayrıntılar her birinin `NOTLAR.md`'sinde.
+- **Merkez** (`eklentiler/merkez/`): APEX Control Center ajanını başlatır/durdurur; asıl kod `merkez/agent/`. Ayrıntılar
+  `eklentiler/merkez/NOTLAR.md` ve aşağıdaki "APEX Control Center" bölümü.
 - Odak adası: `@focus(priority)` fn() → `{kind, title, sub, img, badge, live, alert, tab|panel}` ya da None (`notlar/arayuz.md`).
 - Yeni kancalar: `@stream(path)` fn(q, send) (SSE, `send(text)`), `@post(path)` (sadece 127.0.0.1, PIN yok), `@route(path)` artık `fn(q)` alır,
   `@tab(..., visible=fn)`, `games.detector`.
@@ -173,6 +175,22 @@ Kart öğesine `"img": url` (ve `"img_white": true`) verilirse ikon yerine resim
 - **Test:** Linux'ta `core.system.read_csv/run` yerine sahte fonksiyonlar koyup gerçek CSV dökümleriyle
   sunucu çalıştırılabilir. Arayüzü 780×360 yatay boyutta Playwright ile görsel olarak kontrol et.
 
+## APEX Control Center (`merkez/`, dal `feature/centralized-control-center`)
+- Üç parça: `merkez/server/` (Ubuntu'da Docker, `/opt/apex-control-center`), `merkez/web/` (panel), `merkez/agent/` (kumanda içinde
+  ajan). `merkez/protocol.py` ve `merkez/ws.py` **ortak**: komut kataloğu ve şemalar tek yerde; sunucu ve ajan aynı dosyayı kullanır.
+- Yeni komut: `protocol.COMMANDS`'a ekle (parametre şeması, risk, timeout, gerekirse `confirm`), `agent/windows.py`'de `cmd_<ad>` yaz,
+  `capabilities()`'e ekle, `agent/mock.py`'yi güncelle, test yaz. **Serbest komut/yol/kabuk çalıştıran komut ekleme.**
+- Komutlar kuyruğa alınmaz; çevrimdışı → Rejected. Okunamayan telemetri `null` + `unavailable` nedeni; asla 0.
+- `ws.Connection`: TLS soketinde bütün okuma/yazma tek kilitle sıralanır (eşzamanlı SSL_read/SSL_write bağlantıyı bozar). Sokete
+  doğrudan `conn.sock` ile yazma/okuma yapma; zaman aşımı için `conn.set_timeout()`.
+- Sunucu Python 3.12 konteynerde ama ajanla ortak kod Python 3.8 uyumlu kalmalı. Panel ES5 (ok fonksiyonu, template literal,
+  `?.`, `??`, `let/const` yok) ve CSP nedeniyle satır içi `style=`/`<script>` yok.
+- Testler: `python -m unittest discover -s tests` (gerçek TLS + Mock Agent, openssl gerekir). Mock Agent sadece geliştirme;
+  sunucu `ACC_ALLOW_MOCK=1` olmadan kabul etmez.
+- Kendiliğinden güncelleme (`core/guncelle.py`) GitHub'dan değil, `kurulum/kaynak.txt`'deki klasörden kopyalar: o klasör bu dala
+  geçirilirse çalışan kumanda da güncellenir. `main`e birleştirme ve Windows'taki sürümü güncelleme kullanıcı onayı ister.
+- Belgeler `docs/`. Depo herkese açık: belgelere özel IP/MAC/parola yazma.
+
 ## Koruma ve geri alma
 - Proje bir git deposu (2026-10-31, dal `main`). Yeni bir işe başlamadan `git status` temiz olmalı; bir şey bozulursa
   `git restore <dosya>` / `git checkout -- .` ile son kayda dönülür. Commit'i kullanıcı isteyince at.
@@ -195,6 +213,7 @@ Kart öğesine `"img": url` (ve `"img_white": true`) verilirse ikon yerine resim
 | `notlar/gecmis.md` | Değişiklik geçmişi ve henüz yapılmamış fikirler |
 | `eklentiler/EKLENTI_REHBERI.md` | Eklenti yazma kuralları ve API (eklenti oturumunda sadece bunu + o eklentinin klasörünü oku) |
 | `eklentiler/<ad>/NOTLAR.md` | O eklentinin notları (örn. Minecraft haritası) |
+| `docs/*.md` | APEX Control Center: mimari, protokol, API, kurulum, güvenlik, test raporu, geri alma, yol haritası |
 
 Bir konuda yeni bir şey öğrenince ilgili `notlar/` dosyasına yaz; CLAUDE.md'ye sadece her oturumda gereken kurallar girer.
 Değişiklik geçmişine `notlar/gecmis.md` dosyasının başına bir satır ekle.
