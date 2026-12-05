@@ -200,7 +200,8 @@ CSS'te **kullanma**: flex `gap` (margin ya da grid `grid-gap` kullan), `aspect-r
 - [ ] Sekme kimliği, eylem adları (`<ad>.` ön ekli), CSS sınıfları ve localStorage anahtarları eklenti adıyla başlıyor.
 - [ ] Test (bölüm 10) yapıldı ve ekran görüntüsüne bakıldı.
 - [ ] `CLAUDE.md` → "Eklentiler" bölümüne 1–2 satırlık özet, `notlar/gecmis.md` başına bir satır.
-- [ ] Kullanıcıya: **"Kur.bat'ı tekrar çalıştır"** (çalışan kopya `C:\PC_Kumanda`, geliştirme kopyası masaüstünde).
+- [ ] Kur.bat gerekmez: çalışan kopya (`C:\PC_Kumanda`) değişiklikleri ~5 sn içinde kendisi alır (`core/guncelle.py`).
+  Bu yüzden yarım/bozuk eklenti kaydetme; log'da `eklenti yüklendi: <ad>` satırını kontrol et.
 
 Çekirdekte (`core/`, `web/app.js`, `web/style.css`) bir değişiklik gerekiyorsa eklenti oturumunda **yapma**. Ne gerektiğini
 `NOTLAR.md`'ye "Çekirdekten istenenler" başlığıyla yaz. Çekirdek değişikliği ayrı yapılır ve bu rehbere eklenir

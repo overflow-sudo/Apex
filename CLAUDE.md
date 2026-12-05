@@ -133,6 +133,10 @@ Kart öğesine `"img": url` (ve `"img_white": true`) verilirse ikon yerine resim
   yerel köprüyle (`127.0.0.1:3000/api/remote`, SSE) yönetir. Ayrıntılar `eklentiler/applemusic/NOTLAR.md`.
 - **APEX FINANCE** (`eklentiler/apex/`): Portföy sekmesi (order 45), boşta tam ekran slaytlar (portföy özeti + sistem) ve odak rozeti. Emir'in
   portföy uygulamasını (`C:\Users\emir\Desktop\EABorsa`, `127.0.0.1:8787`) okur. Ayrıntılar `eklentiler/apex/NOTLAR.md`.
+- **OBS** (`eklentiler/obs/`): OBS sekmesi (sadece OBS açıkken), obs-websocket v5, şifre OBS'nin ayarından. **Discord**
+  (`eklentiler/discord/`): Ses sekmesinde sustur/sağırlaştır + ses kanalı, yerel RPC; kurulum `uygulama.json` (git dışı).
+  **Kamyon** (`eklentiler/kamyon/`): ETS2/ATS gösterge paneli; kendi derlediğimiz SCS telemetri DLL'i oyunların plugins
+  klasörüne kendiliğinden kurulur. Ayrıntılar her birinin `NOTLAR.md`'sinde.
 - Odak adası: `@focus(priority)` fn() → `{kind, title, sub, img, badge, live, alert, tab|panel}` ya da None (`notlar/arayuz.md`).
 - Yeni kancalar: `@stream(path)` fn(q, send) (SSE, `send(text)`), `@post(path)` (sadece 127.0.0.1, PIN yok), `@route(path)` artık `fn(q)` alır,
   `@tab(..., visible=fn)`, `games.detector`.

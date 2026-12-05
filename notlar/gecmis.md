@@ -3,6 +3,7 @@
 (CLAUDE.md'den taşındı, 2026-10-31. Genel kurallar CLAUDE.md'de.)
 
 ## Değişiklik geçmişi
+- 2026-11-15: Yeni eklentiler: OBS (kayıt/yayın/sahne/ses, odak adasında süre), Discord (Ses sekmesinde sustur/sağırlaştır, kurulum bekliyor), Kamyon (ETS2/ATS gösterge paneli, kendi SCS telemetri DLL'imiz, oyunlara kendiliğinden kurulur).
 - 2026-11-15: Hata avı (log analizi). Önbellek yeniden yazıldı: invalidate değer silmez, bekleme okuma başına en fazla 3 sn, başarısız okuma 10 sn tekrar denenmez (takılı SVV/MMT'de /api/ui 356 sn → ms; `tests/`). `@action(..., sistem=False)`: müzik/tema/harita eylemleri global kilidi ve önbelleği beklemez. APEX bekçisi yavaş sunucuyu kapalı sanıp yeni node başlatmıyor (port kontrolü). EAMusic bekçisi pencere varken ikinci pencere açmıyor. Sadece .md değişince kumanda yeniden başlamıyor.
 - 2026-11-14: Zemin tam siyah (`--bg #000000`, eskiden #0b0b0c); kartlar aynı.
 - 2026-11-09: Voicemeeter kapalıysa 64-bit sürüm açılır (32-bit, müzik.xml'de çöküyordu). Çöken NirSoft aracı hata penceresi açmaz, okuma hata sayılır. 120 Hz kilidi tam ekranda beklemede.
