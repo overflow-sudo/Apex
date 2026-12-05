@@ -1,0 +1,34 @@
+# APEX Control Center — Ubuntu sunucusu. Kurulum: docs/SERVER_DEPLOYMENT.md
+# Kurulum klasörü (örn. /opt/apex-control-center) içinde:  docker compose --env-file .env -f repo/deploy/compose.yaml up -d
+name: apex-control-center
+services:
+  control-center:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: apex-control-center:${ACC_IMAGE_TAG:-local}
+    container_name: apex-control-center
+    restart: unless-stopped
+    network_mode: host                 # LAN'daki ajanlar + WoL yayın paketi (UDP 9) için
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=16m"]
+    env_file: ${ACC_ENV_FILE:-../../.env}
+    environment:
+      ACC_DATA: /data
+      ACC_TLS_CERT: /tls/server.crt
+      ACC_TLS_KEY: /tls/server.key
+      ACC_CA_CERT: /tls/ca.crt
+      ACC_FINANCE_FILE: /data/finance/summary.json
+    volumes:
+      - ${ACC_HOME:-../..}/data:/data
+      - ${ACC_HOME:-../..}/tls/server.crt:/tls/server.crt:ro
+      - ${ACC_HOME:-../..}/tls/server.key:/tls/server.key:ro
+      - ${ACC_HOME:-../..}/tls/ca.crt:/tls/ca.crt:ro
+    mem_limit: 256m
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}

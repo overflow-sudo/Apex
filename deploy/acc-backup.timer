@@ -1,0 +1,10 @@
+[Unit]
+Description=APEX Control Center günlük yedek
+
+[Timer]
+OnCalendar=*-*-* 04:20
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

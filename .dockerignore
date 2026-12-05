@@ -1,0 +1,7 @@
+*
+!merkez/__init__.py
+!merkez/protocol.py
+!merkez/ws.py
+!merkez/server
+!merkez/web
+**/__pycache__

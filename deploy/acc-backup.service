@@ -1,0 +1,8 @@
+[Unit]
+Description=APEX Control Center veritabanı yedeği
+After=docker.service snap.docker.dockerd.service
+
+[Service]
+Type=oneshot
+Environment=ACC_HOME=/opt/apex-control-center
+ExecStart=/opt/apex-control-center/repo/deploy/backup.sh

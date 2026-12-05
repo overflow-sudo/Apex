@@ -6,7 +6,7 @@ ACC_DATA="${ACC_DATA:-/opt/apex-control-center/data}"
 DIR="$ACC_DATA/finance"; OUT="$DIR/summary.json"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SNAP=/snap/bin/docker; DOCKER=$(command -v docker || echo $SNAP)
-mkdir -p "$DIR"; chmod 700 "$DIR"
+mkdir -p "$DIR"; chmod 700 "$DIR"; chown 1000:1000 "$DIR"
 TMP=$(mktemp "$DIR/.summary.XXXXXX")
 trap 'rm -f "$TMP"' EXIT
 if ! "$DOCKER" exec -i apex-finance node --input-type=module - < "$HERE/acc-finance-summary.mjs" > "$TMP" 2>/dev/null; then

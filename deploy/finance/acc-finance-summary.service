@@ -4,5 +4,5 @@ After=docker.service snap.docker.dockerd.service
 
 [Service]
 Type=oneshot
-ExecStart=/opt/apex-control-center/deploy/finance/acc-finance-summary.sh
+ExecStart=/opt/apex-control-center/repo/deploy/finance/acc-finance-summary.sh
 Nice=10
