@@ -50,6 +50,38 @@ sudo systemctl daemon-reload && sudo systemctl enable --now acc-finance-summary.
 Her 2 dakikada `apex-finance` konteynerinde salt okunur bir sorgu çalıştırır, `data/finance/summary.json` dosyasını
 atomik yazar. Finance kapalıysa son iyi özet korunur, panel “özet eski” der.
 
+## Homepage kartı (isteğe bağlı)
+
+`deploy/homepage/acc-homepage-summary.py`, [Homepage](https://gethomepage.dev) panosunun `customapi` kartı için
+küçük bir JSON özeti yazar: çevrimiçi durumu, CPU/GPU (% · °C), RAM, aktif mod ve çalan medya. Veritabanını
+**salt okunur** açar; komut göndermez, ağ kullanmaz. Çıktıda anahtar, token, IP veya MAC yoktur.
+
+- Servis `emir` kullanıcısıyla çalışır (`ProtectSystem=strict`, `PrivateNetwork=yes`); yalnızca çıktı klasörüne yazabilir.
+- Çevrimiçi kararı son telemetri satırına göre verilir (bağlıyken `history_every` sn'de bir yazılır).
+- `acc-homepage-summary.service` içindeki yolları kendi kurulumuna göre düzenle, ardından
+  `systemctl enable --now acc-homepage-summary.timer` (dakikada bir).
+- Homepage `public/` klasöründeki dosyaları açılışta tarar: yeni dosya ilk kez eklendiğinde Homepage'i bir kez yeniden başlat.
+
+Homepage `services.yaml` örneği:
+
+```yaml
+- APEX Control Center:
+    icon: mdi-monitor-dashboard
+    href: https://<sunucu>:8771
+    widget:
+      type: customapi
+      url: http://127.0.0.1:3000/<public-yolu>/control-center.json
+      refreshInterval: 30000
+      display: list
+      mappings:
+        - {field: status, label: Durum}
+        - {field: mode, label: Mod}
+        - {field: cpu, label: CPU}
+        - {field: gpu, label: GPU}
+        - {field: ram, label: RAM}
+        - {field: media, label: Çalan}
+```
+
 ## Yedekleme ve geri yükleme
 
 ```bash

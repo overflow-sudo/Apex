@@ -1,0 +1,14 @@
+[Unit]
+Description=APEX Control Center summary for Homepage widget (read-only)
+
+[Service]
+Type=oneshot
+User=emir
+Group=emir
+# Yolları kendi kurulumuna göre düzenle; ikinci argüman Homepage'in public klasöründeki dosya.
+ExecStart=/usr/bin/python3 -I /opt/apex-control-center/repo/deploy/homepage/acc-homepage-summary.py /opt/apex-control-center/data/control-center.db /home/emir/emir-homepage-runtime/public/control-center.json
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/home/emir/emir-homepage-runtime/public
+PrivateTmp=yes
+PrivateNetwork=yes
