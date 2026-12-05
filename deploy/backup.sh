@@ -9,10 +9,10 @@ DOCKER=$(command -v docker || echo /snap/bin/docker)
 LAST=$(ls -1t "$HOME_DIR"/data/backups/control-center-*.db | head -1)
 if mountpoint -q "$(dirname "$DEST")" 2>/dev/null || [ -d "$DEST" ]; then
   mkdir -p "$DEST"; chmod 700 "$DEST"
-  cp -p "$LAST" "$DEST/"
-  install -m 600 "$HOME_DIR/tls/ca.crt" "$DEST/ca.crt"
+  cp --preserve=timestamps "$LAST" "$DEST/"     # harici disk sahiplik değişikliğini desteklemeyebilir
+  cp "$HOME_DIR/tls/ca.crt" "$DEST/ca.crt"
   # CA özel anahtarı ve sunucu anahtarı da yedeklenir: kaybolursa bütün ajanlar yeniden eşleşmek zorunda kalır
-  tar -C "$HOME_DIR" -czf "$DEST/tls-$(date +%Y%m%d).tgz" tls && chmod 600 "$DEST"/tls-*.tgz
+  tar -C "$HOME_DIR" -czf "$DEST/tls-$(date +%Y%m%d).tgz" tls && { chmod 600 "$DEST"/tls-*.tgz 2>/dev/null || true; }
   ls -1t "$DEST"/control-center-*.db | tail -n +31 | xargs -r rm -f
   ls -1t "$DEST"/tls-*.tgz | tail -n +8 | xargs -r rm -f
   echo "yedek: $DEST/$(basename "$LAST")"
